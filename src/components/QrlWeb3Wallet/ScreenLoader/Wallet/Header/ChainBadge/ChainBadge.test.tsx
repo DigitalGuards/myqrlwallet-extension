@@ -46,6 +46,27 @@ describe("ChainBadge", () => {
       </StoreProvider>,
     );
 
+
+  it.each([
+    { isConnected: true, isLoading: false, expected: "on" },
+    { isConnected: false, isLoading: false, expected: "off" },
+    { isConnected: false, isLoading: true, expected: "loading" },
+    { isConnected: true, isLoading: true, expected: "loading" },
+  ])(
+    "shows the node's state on the dot (connected $isConnected, loading $isLoading)",
+    ({ isConnected, isLoading, expected }) => {
+      const { container } = renderComponent(
+        mockedStore({
+          qrlStore: { qrlConnection: { isConnected, isLoading } },
+        }),
+      );
+
+      const dot = container.querySelector("[data-status]");
+      expect(dot).toHaveAttribute("data-status", expected);
+      expect(dot).toHaveClass("h-2", "w-2");
+    },
+  );
+
   it("should render the badge button", () => {
     renderComponent(
       mockedStore({

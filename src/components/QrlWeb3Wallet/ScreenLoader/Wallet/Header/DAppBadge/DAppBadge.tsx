@@ -1,6 +1,6 @@
 import { Button } from "@/components/UI/Button";
-import { Card } from "@/components/UI/Card";
 import { Label } from "@/components/UI/Label";
+import StatusDot, { connectionState } from "@/components/UI/StatusDot";
 import {
   Tooltip,
   TooltipContent,
@@ -28,18 +28,6 @@ const badgeButtonClasses = cva(
   },
 );
 
-const connectivityStatusClasses = cva("h-2 w-2 rounded-full", {
-  variants: {
-    hasDAppConnected: {
-      true: ["bg-constructive"],
-      false: ["bg-destructive"],
-    },
-  },
-  defaultVariants: {
-    hasDAppConnected: false,
-  },
-});
-
 const DAppBadge = observer(() => {
   const { t } = useTranslation();
   const location = useLocation();
@@ -61,11 +49,7 @@ const DAppBadge = observer(() => {
                 pathName === ROUTES.EDIT_DAPP_CONNECTED_BLOCKCHAINS,
             })}
           >
-            <Card
-              className={connectivityStatusClasses({
-                hasDAppConnected,
-              })}
-            />
+            <StatusDot size="sm" state={connectionState(hasDAppConnected)} />
             <DAppBadgeIcon />
           </Button>
         </TooltipTrigger>

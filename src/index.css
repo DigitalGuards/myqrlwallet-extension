@@ -57,6 +57,15 @@
     --constructive: 152 62% 26%;
     --constructive-foreground: 0 0% 100%;
 
+    /* Connection indicator (the small dot next to the chain and dApp
+       icons). The fill is the dark theme's green: --constructive above is
+       deepened to carry white labels, and at 8 to 12 pixels it reads as a
+       dark dot. The edge is a one pixel inner line in the deep green, so the
+       dot keeps 3:1 against the card, the page and the badge's hover and
+       active fills. */
+    --status-on: 152 55% 48%;
+    --status-on-edge: 152 62% 26%;
+
     --destructive: 0 72% 36%;
     --destructive-foreground: 0 0% 100%;
 
@@ -110,6 +119,11 @@
 
     --constructive: 152 55% 48%;
     --constructive-foreground: 152 80% 8%;
+
+    /* Same fill as the light theme. The edge equals the fill, so it draws
+       nothing on a dark ground. */
+    --status-on: 152 55% 48%;
+    --status-on-edge: 152 55% 48%;
 
     /* Lifted off the palette base (0 70% 55%) so 12px destructive text and
        destructive text on a /15 tint both clear WCAG AA. The paired
@@ -242,7 +256,7 @@
    the dark theme is untouched. The surface rules wrap that scope in :where()
    to keep the specificity of a single class: Tailwind v3 has no native
    cascade layers, so a heavier selector would beat per-element utilities
-   such as bg-destructive on a Card used as a status dot. */
+   such as a background colour set on one Card. */
 @layer components {
   /* Cards: flat white with a hairline and a soft shadow. The dark theme's
      glow and gradient sheen are tuned for a dark ground. */
@@ -291,6 +305,8 @@
     --success-foreground: 152 80% 8%;
     --constructive: 152 70% 92%;
     --constructive-foreground: 152 80% 8%;
+    --status-on: 152 60% 60%;
+    --status-on-edge: 152 60% 60%;
     --destructive: 0 100% 94%;
     --destructive-foreground: 0 60% 10%;
     --border: 207 55% 44%;

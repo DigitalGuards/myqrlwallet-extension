@@ -26,6 +26,24 @@ describe("DAppBadge", () => {
       </StoreProvider>,
     );
 
+
+  it("shows on the dot whether the tab's website is connected", () => {
+    const connected = renderComponent(
+      mockedStore({ dAppRequestStore: { hasDAppConnected: true } }),
+    );
+    const connectedDot = connected.container.querySelector("[data-status]");
+    expect(connectedDot).toHaveAttribute("data-status", "on");
+    expect(connectedDot).toHaveClass("h-2", "w-2");
+    connected.unmount();
+
+    const notConnected = renderComponent(
+      mockedStore({ dAppRequestStore: { hasDAppConnected: false } }),
+    );
+    expect(
+      notConnected.container.querySelector("[data-status]"),
+    ).toHaveAttribute("data-status", "off");
+  });
+
   it("should render the dapp badge", () => {
     renderComponent(
       mockedStore({
