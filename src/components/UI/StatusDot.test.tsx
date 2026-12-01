@@ -28,19 +28,34 @@ describe("StatusDot", () => {
     expect(renderDot({ state: "on" })).not.toHaveClass("bg-constructive");
   });
 
-  it("fills a dot without a connection with the destructive color and no edge", () => {
+  it("draws a dot without a connection as an open ring in the destructive color", () => {
     const dot = renderDot({ state: "off" });
 
     expect(dot).toHaveAttribute("data-status", "off");
-    expect(dot).toHaveClass("bg-destructive");
+    expect(dot).toHaveClass("border-2", "border-destructive");
+    expect(dot).not.toHaveClass("bg-destructive");
     expect(dot.className).not.toContain("--status-on-edge");
   });
 
+  it("keeps the connected and the starting dot filled, with no ring border", () => {
+    for (const state of ["on", "loading"] as const) {
+      const dot = renderDot({ state });
+      expect(dot).not.toHaveClass("border-2");
+      expect(dot.className).toMatch(/\bbg-(status-on|secondary)\b/);
+      cleanup();
+    }
+  });
+
   it("gives every state one color only", () => {
-    const colors = ["bg-status-on", "bg-destructive", "bg-secondary"];
+    const colors = [
+      "bg-status-on",
+      "bg-destructive",
+      "border-destructive",
+      "bg-secondary",
+    ];
     const expected = {
       on: "bg-status-on",
-      off: "bg-destructive",
+      off: "border-destructive",
       loading: "bg-secondary",
     } as const;
 
