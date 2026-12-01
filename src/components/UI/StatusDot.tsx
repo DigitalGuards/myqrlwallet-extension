@@ -23,6 +23,10 @@ export type StatusDotState = "on" | "off" | "loading";
  * The colors are the state, so forced colors (Windows High Contrast) leave
  * this element alone. That mode replaces backgrounds and removes shadows,
  * and a dot made of nothing else would vanish.
+ *
+ * The two resting states also differ in shape: a connection is a filled dot
+ * and a missing one is an open ring. The state then reads without the hue,
+ * which a red-green color deficiency or a greyscale display takes away.
  */
 const statusDotClasses = cva(
   "block shrink-0 rounded-full forced-color-adjust-none",
@@ -30,7 +34,7 @@ const statusDotClasses = cva(
     variants: {
       state: {
         on: "bg-status-on shadow-[inset_0_0_0_1px_hsl(var(--status-on-edge))]",
-        off: "bg-destructive",
+        off: "border-2 border-destructive",
         loading: "animate-ping bg-secondary",
       },
       size: {
