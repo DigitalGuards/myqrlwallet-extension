@@ -24,7 +24,6 @@ describe("ActiveBrowserTab", () => {
       </StoreProvider>,
     );
 
-
   it("shows on the dot whether the tab's website is connected", () => {
     const connected = renderComponent(
       mockedStore({ dAppRequestStore: { hasDAppConnected: true } }),

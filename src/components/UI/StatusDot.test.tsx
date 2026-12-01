@@ -73,6 +73,13 @@ describe("StatusDot", () => {
     expect(renderDot({ state: "on", size: "sm" })).toHaveClass("h-2", "w-2");
   });
 
+  it("keeps its colors when the system forces colors, in every state", () => {
+    for (const state of ["on", "off", "loading"] as const) {
+      expect(renderDot({ state })).toHaveClass("forced-color-adjust-none");
+      cleanup();
+    }
+  });
+
   it("is hidden from assistive technology, as the element it replaces was", () => {
     expect(renderDot({ state: "off" })).toHaveAttribute("aria-hidden", "true");
   });

@@ -27,7 +27,6 @@ describe("ActiveChain", () => {
       </StoreProvider>,
     );
 
-
   it.each([
     { isConnected: true, isLoading: false, expected: "on" },
     { isConnected: false, isLoading: false, expected: "off" },

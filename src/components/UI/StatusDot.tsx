@@ -19,23 +19,30 @@ export type StatusDotState = "on" | "off" | "loading";
  * so nothing is drawn there.
  *
  * The three states are exclusive: one color per state.
+ *
+ * The colors are the state, so forced colors (Windows High Contrast) leave
+ * this element alone. That mode replaces backgrounds and removes shadows,
+ * and a dot made of nothing else would vanish.
  */
-const statusDotClasses = cva("block shrink-0 rounded-full", {
-  variants: {
-    state: {
-      on: "bg-status-on shadow-[inset_0_0_0_1px_hsl(var(--status-on-edge))]",
-      off: "bg-destructive",
-      loading: "animate-ping bg-secondary",
+const statusDotClasses = cva(
+  "block shrink-0 rounded-full forced-color-adjust-none",
+  {
+    variants: {
+      state: {
+        on: "bg-status-on shadow-[inset_0_0_0_1px_hsl(var(--status-on-edge))]",
+        off: "bg-destructive",
+        loading: "animate-ping bg-secondary",
+      },
+      size: {
+        sm: "h-2 w-2",
+        md: "h-3 w-3",
+      },
     },
-    size: {
-      sm: "h-2 w-2",
-      md: "h-3 w-3",
+    defaultVariants: {
+      size: "md",
     },
   },
-  defaultVariants: {
-    size: "md",
-  },
-});
+);
 
 /**
  * The state of a connection that may still be starting. Loading wins: until
