@@ -1,6 +1,7 @@
 import { Button } from "@/components/UI/Button";
 import { Card } from "@/components/UI/Card";
 import { Label } from "@/components/UI/Label";
+import StatusDot, { connectionState } from "@/components/UI/StatusDot";
 import {
   Tooltip,
   TooltipContent,
@@ -8,7 +9,6 @@ import {
 } from "@/components/UI/Tooltip";
 import { ROUTES } from "@/router/router";
 import { useStore } from "@/stores/store";
-import { cva } from "class-variance-authority";
 import { Check, Unlink, X } from "lucide-react";
 import { observer } from "mobx-react-lite";
 import { useNavigate } from "react-router-dom";
@@ -24,18 +24,6 @@ import {
 } from "@/components/UI/Dialog";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-
-const connectivityStatusClasses = cva("h-3 w-3 rounded-full", {
-  variants: {
-    hasDAppConnected: {
-      true: ["bg-constructive"],
-      false: ["bg-destructive"],
-    },
-  },
-  defaultVariants: {
-    hasDAppConnected: false,
-  },
-});
 
 const ActiveBrowserTab = observer(() => {
   const { t } = useTranslation();
@@ -57,11 +45,7 @@ const ActiveBrowserTab = observer(() => {
       <Card className="flex justify-between gap-4 p-4">
         <div className="flex gap-4">
           <div className="flex h-min items-center gap-2 pt-1">
-            <Card
-              className={connectivityStatusClasses({
-                hasDAppConnected,
-              })}
-            />
+            <StatusDot state={connectionState(hasDAppConnected)} />
             <ActiveBrowserTabIcon
               favIconUrl={currentTabData?.favIconUrl}
               altText={currentTabData?.title}

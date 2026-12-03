@@ -1,6 +1,6 @@
 import { Button } from "@/components/UI/Button";
-import { Card } from "@/components/UI/Card";
 import { Label } from "@/components/UI/Label";
+import StatusDot, { connectionState } from "@/components/UI/StatusDot";
 import {
   Tooltip,
   TooltipContent,
@@ -28,22 +28,6 @@ const badgeButtonClasses = cva(
     },
   },
 );
-
-const connectivityStatusClasses = cva("h-2 w-2 rounded-full", {
-  variants: {
-    hasChainConnected: {
-      true: ["bg-constructive"],
-      false: ["bg-destructive"],
-    },
-    isLoading: {
-      true: ["bg-secondary animate-ping"],
-    },
-  },
-  defaultVariants: {
-    hasChainConnected: false,
-    isLoading: true,
-  },
-});
 
 type ChainBadgeProps = {
   isDisabled?: boolean;
@@ -80,11 +64,9 @@ const ChainBadge = observer(
                 "max-w-full",
               )}
             >
-              <Card
-                className={connectivityStatusClasses({
-                  hasChainConnected: isConnected,
-                  isLoading,
-                })}
+              <StatusDot
+                size="sm"
+                state={connectionState(isConnected, isLoading)}
               />
               <ChainBadgeIcon />
               {displayChainName && (
