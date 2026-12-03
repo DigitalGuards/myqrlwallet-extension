@@ -12,6 +12,10 @@
 - Stop reading an unreachable explorer as an empty collection: a QRC-1155 or non-enumerable QRC-721 collection that only the explorer can list now says so with a Retry, and every explorer request gives up after eight seconds.
 - Read name, symbol and standard of an explorer-suggested NFT collection from its contract before it is stored, and keep a contract that is not an NFT out of the wallet.
 - Clean and cap text from explorers and contracts, count one token id once however it is spelled, and bound the rows read from one explorer response; explorer history rows need a real transaction hash and keep only QRL addresses as parties. The explorer history warning gets a Retry.
+- The Receive screen shows your full address at once, next to the copy button.
+- The connection dot is readable in the light theme.
+- The wallet keeps working when the explorer is down, slow or wrong: tokens, NFTs and history fall back to what the chain says.
+- Four hardening fixes ported from the upstream wallet, and two more ported into code that is switched off.
 
 ### Changed
 
