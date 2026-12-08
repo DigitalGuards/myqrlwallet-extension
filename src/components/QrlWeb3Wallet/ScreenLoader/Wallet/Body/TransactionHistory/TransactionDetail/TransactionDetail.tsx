@@ -430,7 +430,14 @@ const TransactionDetail = observer(() => {
   const isPending = displayStatus === "pending";
   const isRolledBack = isRolledBackContractCall(transaction);
   const movedNothing = isFailedOnChainWithoutTransfer(transaction);
-  const canReplace = isPending && transaction.nonce !== undefined;
+  // Speed Up and Cancel reuse the entry's nonce on the active chain, so they
+  // are offered only for an entry sent on that chain. An entry of another
+  // chain (the previous test network included) would be sent again there.
+  const canReplace =
+    isPending &&
+    transaction.nonce !== undefined &&
+    transaction.chainId.toLowerCase() ===
+      qrlStore.qrlConnection.blockchain.chainId.toLowerCase();
 
   // Explorer-sourced entries have no gas breakdown, only the fee the
   // explorer pre-computed in QRL units.

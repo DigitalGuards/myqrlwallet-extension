@@ -421,6 +421,13 @@ describe("TransactionDetail", () => {
     expect(screen.getByText("Cancel")).toBeInTheDocument();
   });
 
+  it("does not offer Speed Up or Cancel for a pending tx of another chain", () => {
+    renderComponent({ ...pendingTransaction, chainId: "0x301825" });
+
+    expect(screen.queryByText("Speed Up")).not.toBeInTheDocument();
+    expect(screen.queryByText("Cancel")).not.toBeInTheDocument();
+  });
+
   it("should not show Speed Up/Cancel buttons for pending tx without nonce", () => {
     renderComponent({
       ...pendingTransaction,

@@ -792,8 +792,8 @@ const QrlSendTransactionForContent = observer(
           );
           // The Ledger returns only the raw signed bytes; hash them
           // ourselves the same way signTransaction does for a mnemonic
-          // account (sha3Raw of the raw transaction, see
-          // @theqrl/web3-qrl-accounts' signTransaction).
+          // account (the 64-byte Keccak-512 hash of the raw transaction,
+          // see @theqrl/web3-qrl-accounts' signTransaction).
           precomputedHash = rawTransactionToSend
             ? hashRawTransaction(rawTransactionToSend)
             : undefined;

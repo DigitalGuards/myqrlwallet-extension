@@ -1125,6 +1125,32 @@ describe("TransactionHistoryStore", () => {
       );
     });
 
+    it("leaves a pending entry alone when the same nonce confirmed on another chain", async () => {
+      // Nonces start over on the new test network.
+      const store = new TransactionHistoryStore();
+      store.transactions = [
+        makeSampleEntry({
+          id: "0xprevious",
+          transactionHash: "0xprevious",
+          chainId: "0x301825",
+          pendingStatus: "pending",
+          nonce: 3,
+        }),
+        makeSampleEntry({
+          id: "0xcurrent",
+          transactionHash: "0xcurrent",
+          chainId: "0x301826",
+          pendingStatus: "confirmed",
+          receiptStatusVerified: true,
+          nonce: 3,
+        }),
+      ];
+
+      await store.reconcileReplacedTransactions(ACCOUNT);
+
+      expect(mockUpdateTransactionHistoryEntry).not.toHaveBeenCalled();
+    });
+
     it("settles an original whose replacement was mined and reverted", async () => {
       const store = new TransactionHistoryStore();
       store.transactions = [

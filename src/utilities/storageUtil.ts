@@ -568,24 +568,40 @@ const StorageUtil = {
     // Builds up to 1.4.7 stored the built-in entry of the previous test
     // network (chain 3151909, retired). It becomes the built-in entry of the
     // current network, so the network list, the active chain and every dApp
-    // see the new chain. When the list already holds the current chain id
-    // (a later build saved it, or the user added it as a custom chain) the old
-    // entry is dropped, so the chain is never listed twice. A custom chain
-    // with the old chain id is the user's record and stays.
+    // see the new chain. When a later build already saved the built-in entry
+    // of the current chain, the old entry is dropped, so the chain is never
+    // listed twice. A custom record of the current chain id (a dApp could add
+    // chain 3151910 to 1.4.7, before it was built in) gives way to the
+    // built-in entry, which carries the wallet's own RPC, explorer and QNS
+    // registry. A custom chain with the old chain id is the user's record
+    // and stays.
     const currentTestnet = QRL_BLOCKCHAINS.find(
       (chain) => chain.chainId === V3_CHAIN_ID,
     );
-    const holdsCurrentTestnet = storedChainsList.some(
-      (chain) => chain.chainId.toLowerCase() === V3_CHAIN_ID,
-    );
-    const chains = storedChainsList.flatMap((chain) =>
-      !chain.isCustomChain &&
-      chain.chainId.toLowerCase() === LEGACY_V3_CHAIN_ID
-        ? holdsCurrentTestnet || currentTestnet === undefined
-          ? []
-          : [{ ...currentTestnet }]
-        : [chain],
-    );
+    const isBuiltin = (
+      chain: (typeof storedChainsList)[number],
+      chainId: string,
+    ) => !chain.isCustomChain && chain.chainId.toLowerCase() === chainId;
+    const movesPreviousTestnet =
+      currentTestnet !== undefined &&
+      storedChainsList.some((chain) => isBuiltin(chain, LEGACY_V3_CHAIN_ID)) &&
+      !storedChainsList.some((chain) => isBuiltin(chain, V3_CHAIN_ID));
+    let currentTestnetPlaced = !movesPreviousTestnet;
+    const chains = storedChainsList.flatMap((chain) => {
+      if (isBuiltin(chain, LEGACY_V3_CHAIN_ID)) {
+        if (currentTestnetPlaced || currentTestnet === undefined) return [];
+        currentTestnetPlaced = true;
+        return [{ ...currentTestnet }];
+      }
+      if (
+        movesPreviousTestnet &&
+        chain.isCustomChain &&
+        chain.chainId.toLowerCase() === V3_CHAIN_ID
+      ) {
+        return [];
+      }
+      return [chain];
+    });
     // Read-time migrations. Stored lists persisted before 0.4.10 still carry
     // the cleartext builtin-testnet RPC: rewrite only that exact default on
     // non-custom chains; custom chains and user-edited URLs are untouched.

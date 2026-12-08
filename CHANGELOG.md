@@ -7,6 +7,7 @@
 ### Fixed
 
 - Pending history entries from the previous test network stay in the list and are no longer polled for a receipt the new network cannot give.
+- Offer Speed Up and Cancel only for a pending transaction of the active network, and settle a pending transaction as replaced only by a transaction of its own network with the same nonce.
 - Refuse add-network and typed-data signing requests the approval prompt cannot read with an invalid-params error before any prompt opens, and parse the typed-data payload before the seed is decrypted.
 - Read the call data of a dApp transaction that names it `input` (as contract calls made with `@theqrl/web3` do), so such a call is shown and signed as the contract call it is; a request whose `data` and `input` differ is refused with an invalid-params error before any prompt opens.
 - Sign a dApp transaction that names no type as type 0x2 with the wallet's own fee values, and refuse another transaction type with an invalid-params error before any prompt opens.
@@ -20,7 +21,7 @@
 
 ### Changed
 
-- Move to the QRL 2.0 test network with 64-byte (Keccak-512) block and transaction hashes: chain 3151910, shown as "Testnet v3". Accounts, keystores, contacts and settings carry over, a stored entry of the previous network becomes the new one, and dApps connected on the previous network ask to connect again.
+- Move to the QRL 2.0 test network with 64-byte (Keccak-512) block and transaction hashes: chain 3151910, shown as "Testnet v3". Accounts, keystores, contacts and settings carry over, a stored entry of the previous network becomes the new one (a network a dApp added for chain 3151910 gives way to it), and dApps connected on the previous network ask to connect again.
 - Contract calls, token and NFT checks, QNS names and QuantaSwap escrow calls use the Keccak-512 selectors of the new network, and the QuantaSwap escrow on the new network is recognized.
 - `@theqrl/web3` 6.0.0, the library set the web wallet uses on the new network.
 - Use shorscan.com for explorer links, history, token and NFT discovery and the price fallback; a stored built-in testnet entry follows.

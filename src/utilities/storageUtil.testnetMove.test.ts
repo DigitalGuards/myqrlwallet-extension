@@ -125,6 +125,28 @@ describe("move to the 512-bit test network", () => {
     expect(chainIds(chains)).toEqual([V3_CHAIN_ID]);
   });
 
+  it("puts the built-in entry in place of a custom record of the current chain", async () => {
+    // A dApp could add chain 3151910 to 1.4.7, before it was built in.
+    store(
+      [previousBuiltin(), customChain(V3_CHAIN_ID), customChain("0x1")],
+      V3_CHAIN_ID,
+    );
+
+    const chains = await StorageUtil.getAllBlockChains();
+    const active = await StorageUtil.getActiveBlockChain();
+
+    expect(chainIds(chains)).toEqual([V3_CHAIN_ID, "0x1"]);
+    expect(chains[0]).toMatchObject({
+      defaultRpcUrl: V3_RPC_URL,
+      isCustomChain: false,
+    });
+    expect(active).toMatchObject({
+      chainId: V3_CHAIN_ID,
+      defaultRpcUrl: V3_RPC_URL,
+      isCustomChain: false,
+    });
+  });
+
   it("keeps a custom chain that uses the previous chain id", async () => {
     const custom = customChain(LEGACY_V3_CHAIN_ID);
     store([currentTestnet(), custom]);
