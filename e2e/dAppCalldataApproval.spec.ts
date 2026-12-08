@@ -383,7 +383,8 @@ test("puts a decoded token approval in words on the approval screen", async () =
         "This lets the operator move every NFT you hold in this collection, now and in the future.",
       ),
     ).toBeVisible();
-    await expect(extensionPage.getByText("0xa22cb465")).toBeVisible();
+    // The Keccak-512 selector of setApprovalForAll(address,bool).
+    await expect(extensionPage.getByText("0x4f39e80f")).toBeVisible();
     await capture("set-approval-for-all-360.png");
     await rejectApproval();
 
