@@ -37,6 +37,7 @@ vi.mock("webextension-polyfill", () => {
 });
 
 import StorageUtil from "@/utilities/storageUtil";
+import { ACCOUNT } from "@/utilities/__mocks__/storageFixtures";
 import {
   DEFAULT_BLOCKCHAIN,
   QRL_BLOCKCHAINS,
@@ -167,5 +168,52 @@ describe("move to the 512-bit test network", () => {
 
     expect(active.chainId).toBe(V3_CHAIN_ID);
     expect(active.defaultRpcUrl).toBe(V3_RPC_URL);
+  });
+
+  describe("chain grants of a connected site", () => {
+    const ORIGIN = "https://dapp.example";
+
+    // A site record as 1.4.7 stored it.
+    const storeSite = (blockchains: BlockchainDataType[]) => {
+      localStore[`${V3_STORAGE_PREFIX}DAPPS`] = structuredClone({
+        ALL_DAPPS: {
+          [ORIGIN]: {
+            urlOrigin: ORIGIN,
+            accounts: [ACCOUNT],
+            blockchains,
+            permissions: [],
+          },
+        },
+      });
+    };
+
+    it("carries a grant for the previous network over to the current testnet", async () => {
+      storeSite([previousBuiltin(), customChain("0x1")]);
+
+      const site = await StorageUtil.getDAppsConnectedAccountsData(ORIGIN);
+
+      expect(chainIds(site?.blockchains ?? [])).toEqual([V3_CHAIN_ID, "0x1"]);
+      expect(site?.blockchains[0]).toMatchObject({
+        defaultRpcUrl: V3_RPC_URL,
+        isCustomChain: false,
+      });
+    });
+
+    it("keeps one grant for the current chain when a dApp also added it as a custom chain", async () => {
+      storeSite([previousBuiltin(), customChain(V3_CHAIN_ID)]);
+
+      const site = await StorageUtil.getDAppsConnectedAccountsData(ORIGIN);
+
+      expect(chainIds(site?.blockchains ?? [])).toEqual([V3_CHAIN_ID]);
+      expect(site?.blockchains[0]).toMatchObject({ isCustomChain: false });
+    });
+
+    it("drops the grant for the previous network when the site holds the current one", async () => {
+      storeSite([currentTestnet(), previousBuiltin()]);
+
+      const site = await StorageUtil.getDAppsConnectedAccountsData(ORIGIN);
+
+      expect(chainIds(site?.blockchains ?? [])).toEqual([V3_CHAIN_ID]);
+    });
   });
 });

@@ -222,6 +222,46 @@ const sanitizeQrnsRegistry = (
   return withoutRegistry;
 };
 
+// Builds up to 1.4.7 stored the built-in entry of the previous test network
+// (chain 3151909, retired), in the network list and in the chain grants of
+// every connected site. On read it becomes the built-in entry of the current
+// network, so the network list, the active chain and every site see the new
+// chain. When a later build already saved the built-in entry of the current
+// chain, the old entry is dropped, so the chain is never listed twice. A
+// custom record of the current chain id (a dApp could add chain 3151910 to
+// 1.4.7, before it was built in) gives way to the built-in entry, which
+// carries the wallet's own RPC, explorer and QNS registry. A custom chain
+// with the old chain id is the user's record and stays.
+const moveRetiredTestnet = (
+  storedChains: StoredBlockchain[],
+): StoredBlockchain[] => {
+  const currentTestnet = QRL_BLOCKCHAINS.find(
+    (chain) => chain.chainId === V3_CHAIN_ID,
+  );
+  const isBuiltin = (chain: StoredBlockchain, chainId: string) =>
+    !chain.isCustomChain && chain.chainId.toLowerCase() === chainId;
+  const movesPreviousTestnet =
+    currentTestnet !== undefined &&
+    storedChains.some((chain) => isBuiltin(chain, LEGACY_V3_CHAIN_ID)) &&
+    !storedChains.some((chain) => isBuiltin(chain, V3_CHAIN_ID));
+  let currentTestnetPlaced = !movesPreviousTestnet;
+  return storedChains.flatMap((chain): StoredBlockchain[] => {
+    if (isBuiltin(chain, LEGACY_V3_CHAIN_ID)) {
+      if (currentTestnetPlaced || currentTestnet === undefined) return [];
+      currentTestnetPlaced = true;
+      return [{ ...currentTestnet }];
+    }
+    if (
+      movesPreviousTestnet &&
+      chain.isCustomChain &&
+      chain.chainId.toLowerCase() === V3_CHAIN_ID
+    ) {
+      return [];
+    }
+    return [chain];
+  });
+};
+
 const NFT_COLLECTIONS_IDENTIFIER = "NFT_COLLECTIONS";
 const ALL_NFT_COLLECTIONS_IDENTIFIER = "ALL_NFT_COLLECTIONS";
 
@@ -565,43 +605,8 @@ const StorageUtil = {
       ALL_BLOCKCHAINS_IDENTIFIER,
       QRL_BLOCKCHAINS,
     ).filter(isStoredBlockchain);
-    // Builds up to 1.4.7 stored the built-in entry of the previous test
-    // network (chain 3151909, retired). It becomes the built-in entry of the
-    // current network, so the network list, the active chain and every dApp
-    // see the new chain. When a later build already saved the built-in entry
-    // of the current chain, the old entry is dropped, so the chain is never
-    // listed twice. A custom record of the current chain id (a dApp could add
-    // chain 3151910 to 1.4.7, before it was built in) gives way to the
-    // built-in entry, which carries the wallet's own RPC, explorer and QNS
-    // registry. A custom chain with the old chain id is the user's record
-    // and stays.
-    const currentTestnet = QRL_BLOCKCHAINS.find(
-      (chain) => chain.chainId === V3_CHAIN_ID,
-    );
-    const isBuiltin = (
-      chain: (typeof storedChainsList)[number],
-      chainId: string,
-    ) => !chain.isCustomChain && chain.chainId.toLowerCase() === chainId;
-    const movesPreviousTestnet =
-      currentTestnet !== undefined &&
-      storedChainsList.some((chain) => isBuiltin(chain, LEGACY_V3_CHAIN_ID)) &&
-      !storedChainsList.some((chain) => isBuiltin(chain, V3_CHAIN_ID));
-    let currentTestnetPlaced = !movesPreviousTestnet;
-    const chains = storedChainsList.flatMap((chain) => {
-      if (isBuiltin(chain, LEGACY_V3_CHAIN_ID)) {
-        if (currentTestnetPlaced || currentTestnet === undefined) return [];
-        currentTestnetPlaced = true;
-        return [{ ...currentTestnet }];
-      }
-      if (
-        movesPreviousTestnet &&
-        chain.isCustomChain &&
-        chain.chainId.toLowerCase() === V3_CHAIN_ID
-      ) {
-        return [];
-      }
-      return [chain];
-    });
+    // The previous test network's built-in entry becomes the current one.
+    const chains = moveRetiredTestnet(storedChainsList);
     // Read-time migrations. Stored lists persisted before 0.4.10 still carry
     // the cleartext builtin-testnet RPC: rewrite only that exact default on
     // non-custom chains; custom chains and user-edited URLs are untouched.
@@ -1156,11 +1161,16 @@ const StorageUtil = {
     if (accounts.length === 0) return undefined;
 
     const permissions = normalizeStoredPermissions(storedData.permissions);
-    const blockchains = (
-      Array.isArray(storedData.blockchains) ? storedData.blockchains : []
-    )
-      .filter(isStoredBlockchain)
-      .map((chain) => sanitizeQrnsRegistry(chain, false));
+    // A site connected on 1.4.7 holds a grant for the previous test
+    // network's built-in entry. It becomes a grant for the current testnet;
+    // without it the site reads as connected while every request for chain
+    // 3151910 is refused.
+    const blockchains = moveRetiredTestnet(
+      (Array.isArray(storedData.blockchains)
+        ? storedData.blockchains
+        : []
+      ).filter(isStoredBlockchain),
+    ).map((chain) => sanitizeQrnsRegistry(chain, false));
     return { ...storedData, accounts, blockchains, permissions };
   },
 
