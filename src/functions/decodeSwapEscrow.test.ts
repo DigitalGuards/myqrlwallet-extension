@@ -24,7 +24,7 @@ describe("decodeTransactionCalldata swap escrow", () => {
     expect(decoded.status).toBe("swapEscrow");
     if (decoded.status !== "swapEscrow") return;
     expect(decoded.action).toBe(SWAP_ESCROW_ACTIONS.LOCK_NATIVE);
-    expect(decoded.selector).toBe("0xad4c2381");
+    expect(decoded.selector).toBe("0x52b5fbe3");
     expect(decoded.hashlock).toBe(V.H);
     same(decoded.recipient, V.B);
     expect(decoded.timeoutS).toBe(1790000000n);
@@ -146,7 +146,7 @@ describe("decodeTransactionCalldata swap escrow", () => {
 
   it("lists the escrow selectors", () => {
     expect(knownCalldataSelectors()).toEqual(
-      expect.arrayContaining(["0xad4c2381", "0x84cc9dfb", "0x7249fbb6"]),
+      expect.arrayContaining(["0x52b5fbe3", "0xc5816094", "0x308c2952"]),
     );
   });
 

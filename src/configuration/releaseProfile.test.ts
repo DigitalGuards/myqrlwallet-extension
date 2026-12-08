@@ -114,7 +114,7 @@ describe("v3 network identity", () => {
   ])("rejects a malformed genesis result: %j", async (genesis) => {
     networkResults(V3_CHAIN_ID, genesis);
     await expect(assertV3Network("https://rpc.example")).rejects.toThrow(
-      "pinned v3",
+      "pinned Testnet v3",
     );
   });
 
@@ -123,7 +123,7 @@ describe("v3 network identity", () => {
     async (chainId) => {
       networkResults(chainId, { hash: V3_GENESIS_HASH });
       await expect(assertV3Network("https://rpc.example")).rejects.toThrow(
-        "pinned v3",
+        "pinned Testnet v3",
       );
     },
   );
@@ -142,11 +142,11 @@ describe("v3 network identity", () => {
 
   it.each([
     ["0x539", V3_GENESIS_HASH],
-    [V3_CHAIN_ID, `0x${"0".repeat(64)}`],
+    [V3_CHAIN_ID, `0x${"0".repeat(128)}`],
   ])("rejects a mismatched identity", async (chainId, genesis) => {
     network(chainId, genesis);
     await expect(assertV3Network("https://rpc.example")).rejects.toThrow(
-      "pinned v3",
+      "pinned Testnet v3",
     );
   });
 
@@ -170,11 +170,11 @@ describe("v3 network identity", () => {
 
 describe("testnet profile", () => {
   it("keeps the v3 pins and storage prefix byte-identical", () => {
-    expect(V3_CHAIN_ID).toBe("0x301825");
+    expect(V3_CHAIN_ID).toBe("0x301826");
     expect(V3_GENESIS_HASH).toBe(
-      "0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4",
+      "0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10",
     );
-    expect(V3_RPC_URL).toBe("https://qrlwallet.com/api/qrl-rpc/testnet");
+    expect(V3_RPC_URL).toBe("https://qrlwallet.com/api/qrl-rpc/testnet512");
     expect(V3_STORAGE_PREFIX).toBe(
       "v3:0x301825:0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4:",
     );
@@ -191,7 +191,7 @@ describe("mainnet profile", () => {
   // A stand-in for the launch-day pin. No build ships these values.
   const pinned: PinnedNetwork = {
     chainId: "0x1b3a7",
-    genesisHash: `0x${"ab".repeat(32)}`,
+    genesisHash: `0x${"ab".repeat(64)}`,
     rpcUrl: MAINNET_RPC_URL,
     explorer: null,
   };
@@ -244,8 +244,8 @@ describe("mainnet profile", () => {
     [{ ...pinned, chainId: "1b3a7" }, "chain ID"],
     [{ ...pinned, chainId: "0x0" }, "chain ID"],
     [{ ...pinned, chainId: "0x01b3a7" }, "chain ID"],
-    [{ ...pinned, genesisHash: `0x${"AB".repeat(32)}` }, "genesis hash"],
-    [{ ...pinned, genesisHash: `0x${"ab".repeat(31)}` }, "genesis hash"],
+    [{ ...pinned, genesisHash: `0x${"AB".repeat(64)}` }, "genesis hash"],
+    [{ ...pinned, genesisHash: `0x${"ab".repeat(63)}` }, "genesis hash"],
     [{ ...pinned, explorer: "http://explorer.example" }, "https"],
   ])("rejects a bad pin %#", (pin, message) => {
     expect(() => {

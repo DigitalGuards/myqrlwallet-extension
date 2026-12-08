@@ -124,7 +124,7 @@ jobs:
     env:
       # Immutable QuantaSwap origin/dev commit tested by this extension
       # composition. The build cache key uses it too.
-      QUANTASWAP_REF: 46a8c7b43dd47f65049d1e663b9775e6f7c2cc62
+      QUANTASWAP_REF: 5d28594a7808dc1c7f10ad711a7357880781887e
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

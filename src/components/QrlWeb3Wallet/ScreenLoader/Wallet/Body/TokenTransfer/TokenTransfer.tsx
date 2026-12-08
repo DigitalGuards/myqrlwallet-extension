@@ -253,10 +253,11 @@ const TokenTransfer = observer(() => {
         txData,
         common,
       );
-      const transactionHash = utils.sha3(signedRawTxHex);
+      // A transaction hash is the 64-byte Keccak-512 hash of the signed bytes.
+      const transactionHash = utils.keccak512(signedRawTxHex);
 
       result = {
-        transactionHash: transactionHash?.toString(),
+        transactionHash,
         rawTransaction: signedRawTxHex,
         error: "",
         nonce: Number(nonce),

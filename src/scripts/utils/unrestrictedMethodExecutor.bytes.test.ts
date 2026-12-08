@@ -26,25 +26,27 @@ vi.mock("../lockManager/lockManager", () => ({ default: {} }));
 const ADDRESS = toChecksumAddress(`Q${"a".repeat(128)}`);
 const OTHER_ADDRESS = toChecksumAddress(`Q${"b".repeat(128)}`);
 const HEX = `0x${"11".repeat(32)}`;
-const OTHER_KEY = `0x${"22".repeat(32)}`;
+// Storage keys are 64 bytes on QRL 2.0; Web3 left-pads a shorter key.
+const OTHER_KEY = `0x${"22".repeat(64)}`;
+const KEY = `0x${"00".repeat(32)}${"11".repeat(32)}`;
 const byteInputs: {
   name: string;
   make: () => Bytes;
   hex: string;
   key: string;
 }[] = [
-  { name: "hex string", make: () => HEX, hex: HEX, key: HEX },
+  { name: "hex string", make: () => HEX, hex: HEX, key: KEY },
   {
     name: "Uint8Array",
     make: () => new Uint8Array(32).fill(17),
     hex: HEX,
-    key: HEX,
+    key: KEY,
   },
   {
     name: "Buffer",
     make: () => Buffer.from("11".repeat(32), "hex"),
     hex: HEX,
-    key: HEX,
+    key: KEY,
   },
   {
     name: "Uint8Array view",
@@ -54,25 +56,25 @@ const byteInputs: {
         33,
       ),
     hex: HEX,
-    key: HEX,
+    key: KEY,
   },
   {
     name: "short hex string",
     make: () => "0x11",
     hex: "0x11",
-    key: `0x${"00".repeat(31)}11`,
+    key: `0x${"00".repeat(63)}11`,
   },
   {
     name: "short Uint8Array",
     make: () => new Uint8Array([17]),
     hex: "0x11",
-    key: `0x${"00".repeat(31)}11`,
+    key: `0x${"00".repeat(63)}11`,
   },
   {
     name: "empty Uint8Array",
     make: () => new Uint8Array(),
     hex: "0x",
-    key: `0x${"00".repeat(32)}`,
+    key: `0x${"00".repeat(64)}`,
   },
 ];
 
@@ -169,7 +171,7 @@ describe.each([
         { address: OTHER_ADDRESS, storageKeys: [key, key] },
         { address: ADDRESS, storageKeys: [] },
       ];
-      // @theqrl/web3 2.0.0 normalizes a copy, so the dApp's own key arrays
+      // @theqrl/web3 6.0.0 normalizes a copy, so the dApp's own key arrays
       // stay as sent. 1.0.3 rewrote them in place.
       await expectRpcRoundTrip(
         method,
@@ -236,12 +238,12 @@ describe.each([
     {
       name: "omitted address with hex key",
       make: () => [{ storageKeys: [HEX] }],
-      expected: [{ storageKeys: [HEX] }],
+      expected: [{ storageKeys: [KEY] }],
     },
     {
       name: "omitted address with byte key",
       make: () => [{ storageKeys: [new Uint8Array(32).fill(17)] }],
-      expected: [{ storageKeys: [HEX] }],
+      expected: [{ storageKeys: [KEY] }],
     },
   ])(
     "preserves optional access-list fields: $name",
@@ -284,19 +286,7 @@ describe.each([
 
 describe.each(byteInputs)(
   "other RPC byte boundaries: $name",
-  ({ make, hex, key }) => {
-    // @theqrl/web3 2.0.0 refuses a reply for a hash other than the requested
-    // one, so the mocked node answers for the normalized hash.
-    it.each<{ method: string; result: Json }>([
-      { method: METHODS.QRL_GET_TRANSACTION_BY_HASH, result: { hash: key } },
-      {
-        method: METHODS.QRL_GET_TRANSACTION_RECEIPT,
-        result: { transactionHash: key },
-      },
-    ])("normalizes the hash for $method", async ({ method, result }) => {
-      await expectRpcRoundTrip(method, () => [make()], [key], result);
-    });
-
+  ({ make, hex }) => {
     // A short key goes out unpadded, as 1.0.3 sent it; go-qrl left-pads it.
     it("normalizes mixed proof keys and preserves order and duplicates", async () => {
       await expectRpcRoundTrip(
@@ -308,6 +298,63 @@ describe.each(byteInputs)(
     });
   },
 );
+
+// A transaction hash is 64 bytes on QRL 2.0. @theqrl/web3 6.0.0 sends a
+// 64-byte hash as lower-case hex and refuses any other length before the
+// request: left-padding a shorter value would ask for a different transaction.
+const TX_HASH = `0x${"11".repeat(64)}`;
+const TX_HASH_METHODS: { method: string; result: Json }[] = [
+  { method: METHODS.QRL_GET_TRANSACTION_BY_HASH, result: { hash: TX_HASH } },
+  {
+    method: METHODS.QRL_GET_TRANSACTION_RECEIPT,
+    result: { transactionHash: TX_HASH },
+  },
+];
+
+describe.each(TX_HASH_METHODS)("$method hash inputs", ({ method, result }) => {
+  it.each<{ name: string; make: () => Bytes }>([
+    { name: "hex string", make: () => TX_HASH },
+    { name: "upper-case hex string", make: () => `0x${"AB".repeat(64)}` },
+    { name: "Uint8Array", make: () => new Uint8Array(64).fill(17) },
+    { name: "Buffer", make: () => Buffer.from("11".repeat(64), "hex") },
+    {
+      name: "Uint8Array view",
+      make: () =>
+        new Uint8Array([255, ...new Uint8Array(64).fill(17), 254]).subarray(
+          1,
+          65,
+        ),
+    },
+  ])("sends a 64-byte $name", async ({ name, make }) => {
+    const sent =
+      name === "upper-case hex string" ? `0x${"ab".repeat(64)}` : TX_HASH;
+    const reply: Json =
+      sent === TX_HASH
+        ? result
+        : method === METHODS.QRL_GET_TRANSACTION_BY_HASH
+          ? { hash: sent }
+          : { transactionHash: sent };
+    await expectRpcRoundTrip(method, () => [make()], [sent], reply);
+  });
+
+  it.each<{ name: string; make: () => Bytes }>([
+    { name: "32-byte hex string", make: () => `0x${"11".repeat(32)}` },
+    { name: "32-byte Uint8Array", make: () => new Uint8Array(32).fill(17) },
+    { name: "short hex string", make: () => "0x11" },
+    { name: "short Uint8Array", make: () => new Uint8Array([17]) },
+    { name: "empty Uint8Array", make: () => new Uint8Array() },
+    { name: "65-byte hex string", make: () => `0x${"11".repeat(65)}` },
+  ])("refuses a $name before the request", async ({ make }) => {
+    const send = vi.spyOn(HttpProvider.prototype, "request");
+    await expect(
+      executeUnrestrictedMethod({ method, params: [make()] }),
+    ).rejects.toThrow();
+    await expect(
+      handleMiddlewareRequest(method, [make()]),
+    ).resolves.toHaveProperty("error");
+    expect(send).not.toHaveBeenCalled();
+  });
+});
 
 describe("qrl_getProof wire format", () => {
   it.each([
@@ -353,9 +400,9 @@ describe("qrl_getProof wire format", () => {
       address: ADDRESS,
       accountProof: [`0xf9${"ab".repeat(80)}`],
       balance: "0x1bc16d674ec80000",
-      codeHash: `0x${"c5".repeat(32)}`,
+      codeHash: `0x${"c5".repeat(64)}`,
       nonce: "0x5",
-      storageHash: `0x${"56".repeat(32)}`,
+      storageHash: `0x${"56".repeat(64)}`,
       storageProof: [
         { key: "0x11", value: "0x0", proof: [`0xf8${"cd".repeat(40)}`] },
       ],

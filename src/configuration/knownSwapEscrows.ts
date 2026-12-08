@@ -9,7 +9,8 @@ import { areAddressesEquivalent } from "@/utilities/addressUtil";
  * pinned address is what makes the explanation trustworthy.
  *
  * Source of the entry: `config/protocol-v2.json` in the public
- * DigitalGuards/QuantaSwap repository (`qrlChainId` 3151909, `qrlHtlc`).
+ * DigitalGuards/QuantaSwap repository (`qrlChainId` 3151910, `qrlHtlc`),
+ * the HTLCv3 escrow compiled with Hyperion 0.4.0 for the 512-bit network.
  * A redeploy or a mainnet deployment needs a new entry. An address that is
  * missing from this list gets the plain "unknown contract call" view. There
  * is no mainnet entry.
@@ -23,7 +24,7 @@ const KNOWN_SWAP_ESCROWS: ReadonlyMap<string, readonly KnownSwapEscrow[]> =
       [
         {
           address:
-            "QBFe68340591f82a68C2258FA2cE7C02Be21E5fc7Bb71615B56a509db4985e863D9243B74da6335C065e257A01d40354653E551907338DBDc7A6b342ea2274437",
+            "QcAC6eAf38fce69AbEDbfF7788024e8dA08645f605a05A0097863eFd5b30bE4D3455672e9Fc34741A7A69A64a99Aa2ef426850e8f1A47037ecBB9789B0235552d",
           name: "QuantaSwap",
         },
       ],

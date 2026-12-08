@@ -125,7 +125,7 @@ describe("AddQrlChainContent", () => {
             params: [
               {
                 chainName: "Some chain",
-                chainId: "0x301825",
+                chainId: "0x301826",
                 nativeCurrency: {
                   name: "Quanta",
                   symbol: "Quanta",
@@ -153,7 +153,7 @@ describe("AddQrlChainContent", () => {
       }),
     );
     expect(setAllBlockChains).toHaveBeenCalled();
-    expect(selectBlockchain).toHaveBeenCalledWith("0x301825");
+    expect(selectBlockchain).toHaveBeenCalledWith("0x301826");
     // The slot is cleared by onPermission once the answer is on its way.
     // Clearing it here used to erase the requestId the answer needs.
     expect(clearRequest).not.toHaveBeenCalled();

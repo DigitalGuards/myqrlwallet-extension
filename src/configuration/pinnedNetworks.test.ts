@@ -25,7 +25,7 @@ afterEach(() => vi.unstubAllGlobals());
 // A stand-in for the launch-day pin. No build ships these values.
 const TEST_MAINNET: PinnedNetwork = {
   chainId: "0x1b3a7",
-  genesisHash: `0x${"ab".repeat(32)}`,
+  genesisHash: `0x${"ab".repeat(64)}`,
   rpcUrl: MAINNET_RPC_URL,
   explorer: null,
 };
@@ -75,7 +75,7 @@ describe("mainnet RPC route matching", () => {
   });
 
   it.each([
-    "https://qrlwallet.com/api/qrl-rpc/testnet",
+    "https://qrlwallet.com/api/qrl-rpc/testnet512",
     "https://qrlwallet.com/api/qrl-rpc/mainnet-archive",
     "http://qrlwallet.com/api/qrl-rpc/mainnet",
     "https://rpc.example/api/qrl-rpc/mainnet",
@@ -92,14 +92,14 @@ describe("mainnet RPC route matching", () => {
 describe("signing network resolution while mainnet is dormant", () => {
   it("resolves the built-in testnet to the v3 pin", () => {
     expect(signingNetworkFor(DEFAULT_BLOCKCHAIN)).toBe(V3_TESTNET);
-    expect(signingNetworkFor(chain("0X301825", "https://rpc.example"))).toBe(
+    expect(signingNetworkFor(chain("0X301826", "https://rpc.example"))).toBe(
       V3_TESTNET,
     );
   });
 
   it.each([
-    ["0x301825", MAINNET_RPC_URL],
-    ["0x301825", `${MAINNET_RPC_URL}/`],
+    ["0x301826", MAINNET_RPC_URL],
+    ["0x301826", `${MAINNET_RPC_URL}/`],
     [TEST_MAINNET.chainId, MAINNET_RPC_URL],
     ["0x1", MAINNET_RPC_URL],
   ])("refuses chain %s on the mainnet RPC", (chainId, rpcUrl) => {
@@ -109,7 +109,7 @@ describe("signing network resolution while mainnet is dormant", () => {
     );
   });
 
-  it.each(["0x1", "0x539", TEST_MAINNET.chainId, "0x0301825", ""])(
+  it.each(["0x1", "0x539", "0x301825", TEST_MAINNET.chainId, "0x0301826", ""])(
     "refuses unpinned chain %j",
     (chainId) => {
       expect(
@@ -120,7 +120,7 @@ describe("signing network resolution while mainnet is dormant", () => {
 
   it("refuses a record without a readable chain ID", () => {
     expect(signingNetworkFor({ defaultRpcUrl: V3_TESTNET.rpcUrl })).toBeNull();
-    expect(signingNetworkFor({ chainId: 3151909 })).toBeNull();
+    expect(signingNetworkFor({ chainId: 3151910 })).toBeNull();
   });
 });
 
@@ -192,10 +192,10 @@ describe("fiat display gate", () => {
 
   it.each([
     chain("0x1", "https://rpc.example"),
-    chain("0x301825", "http://127.0.0.1:8545"),
+    chain("0x301826", "http://127.0.0.1:8545"),
     chain(TEST_MAINNET.chainId, "https://node.example"),
     chain(TEST_MAINNET.chainId, MAINNET_RPC_URL),
-    chain("0x301825", MAINNET_RPC_URL),
+    chain("0x301826", MAINNET_RPC_URL),
   ])("shows no fiat on %j while mainnet pins are null", (record) => {
     expect(isFiatChain(record)).toBe(false);
     expect(isFiatChain(record, DORMANT)).toBe(false);

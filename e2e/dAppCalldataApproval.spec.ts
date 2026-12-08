@@ -33,8 +33,11 @@ const TEST_ONLY_HEX_SEED =
 const CHECKSUM_ACCOUNT =
   "Q6aFB7dFC849bC16E439033DfEE7B296484619Db8fc7e3b7c20a1b1688B128259338aFfd79b7cdda8F28509607bc26eB67a4799Ae457Ec82b57A6a57dea04C194";
 const GENESIS =
-  "0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4";
-const PROFILE = `v3:0x301825:${GENESIS}`;
+  "0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10";
+// The wallet's storage area keeps the name it had on the previous test
+// network (chain 3151909), so builds up to 1.4.7 and later builds share it.
+const PROFILE =
+  "v3:0x301825:0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4";
 const TOKEN_CONTRACT = `Q${"11".repeat(64)}`;
 const COLLECTION_CONTRACT = `Q${"22".repeat(64)}`;
 const SPENDER = `Q${"ab".repeat(64)}`;
@@ -59,9 +62,9 @@ const rpcResult = (method: string): unknown => {
     case "qrl_getBlockByNumber":
       return { hash: GENESIS, baseFeePerGas: "0x3b9aca00" };
     case "qrl_chainId":
-      return "0x301825";
+      return "0x301826";
     case "net_version":
-      return "3151909";
+      return "3151910";
     case "net_listening":
       return true;
     case "qrl_getBalance":
@@ -153,10 +156,10 @@ test("puts a decoded token approval in words on the approval screen", async () =
         autoLockMinutes: 30,
       },
       [`${PROFILE}:BLOCKCHAINS`]: {
-        ACTIVE_BLOCKCHAIN: "0x301825",
+        ACTIVE_BLOCKCHAIN: "0x301826",
         ALL_BLOCKCHAINS: [
           {
-            chainId: "0x301825",
+            chainId: "0x301826",
             chainName: "QRL E2E Testnet",
             rpcUrls: [`${fixture.origin}/rpc`],
             blockExplorerUrls: ["https://example.invalid"],
@@ -215,7 +218,7 @@ test("puts a decoded token approval in words on the approval screen", async () =
       [`${PROFILE}:TOKENS`]: {
         ALL_TOKENS: {
           [CHECKSUM_ACCOUNT]: {
-            "0x301825": {
+            "0x301826": {
               tokens: [
                 {
                   address: TOKEN_CONTRACT,
@@ -231,7 +234,7 @@ test("puts a decoded token approval in words on the approval screen", async () =
       [`${PROFILE}:NFT_COLLECTIONS`]: {
         ALL_NFT_COLLECTIONS: {
           [CHECKSUM_ACCOUNT]: {
-            "0x301825": {
+            "0x301826": {
               collections: [
                 {
                   address: COLLECTION_CONTRACT,
@@ -287,7 +290,7 @@ test("puts a decoded token approval in words on the approval screen", async () =
           {
             from: CHECKSUM_ACCOUNT,
             to,
-            chainId: "0x301825",
+            chainId: "0x301826",
             value: "0x0",
             gas: "0x7a120",
             ...(callDataAs === "input"
@@ -380,7 +383,8 @@ test("puts a decoded token approval in words on the approval screen", async () =
         "This lets the operator move every NFT you hold in this collection, now and in the future.",
       ),
     ).toBeVisible();
-    await expect(extensionPage.getByText("0xa22cb465")).toBeVisible();
+    // The Keccak-512 selector of setApprovalForAll(address,bool).
+    await expect(extensionPage.getByText("0x4f39e80f")).toBeVisible();
     await capture("set-approval-for-all-360.png");
     await rejectApproval();
 
@@ -443,7 +447,7 @@ test("puts a decoded token approval in words on the approval screen", async () =
         {
           from: CHECKSUM_ACCOUNT,
           to: TOKEN_CONTRACT,
-          chainId: "0x301825",
+          chainId: "0x301826",
           value: "0x1",
           gas: "0x5208",
           type: "0x0",

@@ -359,6 +359,26 @@ describe("TransactionHistoryStore", () => {
     expect(store.pendingTransactions).toEqual([pending]);
   });
 
+  it("leaves pending entries of the previous test network out of the receipt poll", () => {
+    const store = new TransactionHistoryStore();
+    const current = makeSampleEntry({
+      pendingStatus: "pending",
+      transactionHash: `0x${"ab".repeat(64)}`,
+      chainId: "0x301826",
+    });
+    const previous = makeSampleEntry({
+      pendingStatus: "pending",
+      transactionHash: `0x${"cd".repeat(32)}`,
+      chainId: "0x301825",
+    });
+
+    store.transactions = [current, previous];
+
+    expect(store.pendingTransactions).toEqual([current]);
+    // The entry itself stays in the list.
+    expect(store.transactions).toContainEqual(previous);
+  });
+
   // ── updateTransaction ──
 
   it("should call updateTransactionHistoryEntry and reload", async () => {
@@ -1103,6 +1123,32 @@ describe("TransactionHistoryStore", () => {
           replacedByAction: "speed-up",
         },
       );
+    });
+
+    it("leaves a pending entry alone when the same nonce confirmed on another chain", async () => {
+      // Nonces start over on the new test network.
+      const store = new TransactionHistoryStore();
+      store.transactions = [
+        makeSampleEntry({
+          id: "0xprevious",
+          transactionHash: "0xprevious",
+          chainId: "0x301825",
+          pendingStatus: "pending",
+          nonce: 3,
+        }),
+        makeSampleEntry({
+          id: "0xcurrent",
+          transactionHash: "0xcurrent",
+          chainId: "0x301826",
+          pendingStatus: "confirmed",
+          receiptStatusVerified: true,
+          nonce: 3,
+        }),
+      ];
+
+      await store.reconcileReplacedTransactions(ACCOUNT);
+
+      expect(mockUpdateTransactionHistoryEntry).not.toHaveBeenCalled();
     });
 
     it("settles an original whose replacement was mined and reverted", async () => {

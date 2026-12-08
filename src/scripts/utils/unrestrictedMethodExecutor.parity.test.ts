@@ -21,7 +21,7 @@ vi.mock("@/utilities/storageUtil", () => ({
 vi.mock("../lockManager/lockManager", () => ({ default: {} }));
 
 const ADDRESS = toChecksumAddress(`Q${"a".repeat(128)}`);
-const HASH = `0x${"11".repeat(32)}`;
+const HASH = `0x${"11".repeat(64)}`;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -134,9 +134,9 @@ describe.each([
   });
 });
 
-const TX_HASH = `0x${"22".repeat(32)}`;
+const TX_HASH = `0x${"22".repeat(64)}`;
 
-// A transaction reply @theqrl/web3 2.0.0 accepts for the requested block and
+// A transaction reply @theqrl/web3 6.0.0 accepts for the requested block and
 // index: it names the requested block hash or number and the requested index.
 const replyFor = (rpcBlock: string, hexIndex: string) => ({
   hash: TX_HASH,
@@ -179,7 +179,7 @@ describe.each([
   ])("$name", ({ run, wrap, expectFailure }) => {
     it.each([
       { block: HASH, rpcBlock: HASH, byHash: true },
-      { block: new Uint8Array(32).fill(17), rpcBlock: HASH, byHash: true },
+      { block: new Uint8Array(64).fill(17), rpcBlock: HASH, byHash: true },
       { block: 1, rpcBlock: "0x1", byHash: false },
       { block: 1n, rpcBlock: "0x1", byHash: false },
       { block: "0x1", rpcBlock: "0x1", byHash: false },
@@ -251,7 +251,7 @@ describe.each([
       {
         label: "another block hash",
         block: HASH,
-        patch: { blockHash: `0x${"33".repeat(32)}` },
+        patch: { blockHash: `0x${"33".repeat(64)}` },
       },
       {
         label: "another block number",

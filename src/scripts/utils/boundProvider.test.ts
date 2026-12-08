@@ -8,7 +8,7 @@ import { withBoundMethods } from "./boundProvider";
  */
 class PrivateFieldProvider {
   #connected = true;
-  #chainId = "0x301825";
+  #chainId = "0x301826";
   readonly listeners: Array<[string, unknown]> = [];
 
   isConnected() {
@@ -62,7 +62,7 @@ describe("withBoundMethods", () => {
     const listener = () => undefined;
 
     expect(provider.isConnected()).toBe(true);
-    expect(provider.chainId).toBe("0x301825");
+    expect(provider.chainId).toBe("0x301826");
 
     provider.on("chainChanged", listener);
     expect(provider.listeners).toHaveLength(1);

@@ -69,7 +69,7 @@ describe("wallet capabilities with mainnet pinned", () => {
     stubIdentity(V3_CHAIN_ID, V3_GENESIS_HASH);
     getActiveChain.mockResolvedValue({
       chainId: V3_CHAIN_ID,
-      defaultRpcUrl: "https://qrlwallet.com/api/qrl-rpc/testnet",
+      defaultRpcUrl: "https://qrlwallet.com/api/qrl-rpc/testnet512",
     });
     await expect(capabilities()).resolves.toEqual({
       addressScheme: "qip55-64",

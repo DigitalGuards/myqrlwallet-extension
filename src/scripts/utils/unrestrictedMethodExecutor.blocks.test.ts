@@ -19,10 +19,10 @@ vi.mock("@/utilities/storageUtil", () => ({
 
 vi.mock("../lockManager/lockManager", () => ({ default: {} }));
 
-const HASH = `0x${"11".repeat(32)}`;
-const TX_HASH = `0x${"22".repeat(32)}`;
+const HASH = `0x${"11".repeat(64)}`;
+const TX_HASH = `0x${"22".repeat(64)}`;
 
-// A transaction reply @theqrl/web3 2.0.0 accepts for block HASH at index 0.
+// A transaction reply @theqrl/web3 6.0.0 accepts for block HASH at index 0.
 const TRANSACTION_REPLY = {
   hash: TX_HASH,
   blockHash: HASH,
@@ -40,7 +40,7 @@ describe.each([
     method: METHODS.QRL_GET_BLOCK_BY_HASH,
     rpcMethod: METHODS.QRL_GET_BLOCK_BY_HASH,
     extraParams: [true],
-    // @theqrl/web3 2.0.0 refuses a block whose hash is not the requested one.
+    // @theqrl/web3 6.0.0 refuses a block whose hash is not the requested one.
     result: { number: "0x1", hash: HASH },
   },
   {
@@ -76,7 +76,7 @@ describe.each([
 ])(
   "$method through installed Web3",
   ({ method, rpcMethod, extraParams, result }) => {
-    it.each([HASH, new Uint8Array(32).fill(17)])(
+    it.each([HASH, new Uint8Array(64).fill(17)])(
       "preserves block hash input %s and the method result",
       async (hash) => {
         const send = vi
@@ -196,7 +196,7 @@ describe.each([
   it.each([
     {
       label: "another block hash",
-      reply: { blockHash: `0x${"33".repeat(32)}` },
+      reply: { blockHash: `0x${"33".repeat(64)}` },
       block: HASH,
     },
     { label: "another block number", reply: { blockNumber: "0x9" }, block: 5 },
