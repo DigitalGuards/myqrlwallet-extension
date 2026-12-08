@@ -661,6 +661,24 @@ const signingPaths = [
 ];
 
 describe("signing and gas boundaries", () => {
+  it.each(["speed-up", "cancel"] as const)(
+    "refuses to %s a transaction sent on another network before any request",
+    async (action) => {
+      const store = createStore();
+
+      const result = await store.signAndSendReplacementTransaction(
+        { ...originalTx, chainId: "0x301825" },
+        action,
+        "mnemonic",
+      );
+
+      expect(result.error).toContain("sent on another network");
+      expect(result.rawTransaction).toBeUndefined();
+      expect(rpc.getBlock).not.toHaveBeenCalled();
+      expect(rpc.accounts.signTransaction).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(signingPaths)(
     "preserves signed strings and rejects incomplete $name results",
     async ({ sign }) => {

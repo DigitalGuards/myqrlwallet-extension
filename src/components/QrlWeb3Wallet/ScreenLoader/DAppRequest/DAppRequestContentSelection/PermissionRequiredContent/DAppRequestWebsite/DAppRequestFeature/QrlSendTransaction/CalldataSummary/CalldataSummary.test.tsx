@@ -69,9 +69,9 @@ const RELIC_COLLECTION = {
 };
 
 /**
- * The read-only contract probe. `supportsInterface(bytes4)` is 0x01ffc9a7
- * and `totalSupply()` is 0x18160ddd, so the stub answers on the selector
- * the surface asks with.
+ * The read-only contract probe. On QRL 2.0 (Keccak-512 selectors)
+ * `supportsInterface(bytes4)` is 0x423fc3bb and `totalSupply()` is
+ * 0xf3215bfd, so the stub answers on the selector the surface asks with.
  */
 const createProbeStore = () => {
   const store = mockedStore();
@@ -94,12 +94,12 @@ const probingStore = ({
       typeof transaction.data === "string"
         ? transaction.data.slice(0, 10)
         : undefined;
-    if (selector === "0x01ffc9a7") {
+    if (selector === "0x423fc3bb") {
       return Promise.resolve(
         isNft === undefined ? "0x" : word(isNft ? 1n : 0n),
       );
     }
-    if (selector === "0x18160ddd") {
+    if (selector === "0xf3215bfd") {
       return Promise.resolve(
         totalSupply === undefined ? "0x" : word(totalSupply),
       );
@@ -440,7 +440,7 @@ describe("CalldataSummary", () => {
     probe.mockImplementation((transaction) => {
       if (
         typeof transaction.data !== "string" ||
-        transaction.data.slice(0, 10) !== "0x01ffc9a7"
+        transaction.data.slice(0, 10) !== "0x423fc3bb"
       )
         return Promise.resolve("0x");
       const answer = answers[transaction.to];

@@ -23,8 +23,12 @@ import {
 const EXTENSION_PATH = fileURLToPath(new URL("../Extension", import.meta.url));
 const POPUP_SIZE = { width: 368, height: 600 };
 const GENESIS =
-  "0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4";
-const SETTINGS_KEY = `v3:0x301825:${GENESIS}:SETTINGS`;
+  "0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10";
+// The wallet's storage area keeps the name it had on the previous test
+// network (chain 3151909), so builds up to 1.4.7 and later builds share it.
+const STORAGE_PREFIX =
+  "v3:0x301825:0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4";
+const SETTINGS_KEY = `${STORAGE_PREFIX}:SETTINGS`;
 // Public deterministic fixture from canonical.json. Never fund this account.
 const TEST_ONLY_HEX_SEED =
   "0x0100000580a227e1b6d5a89df7723a71e9c03535e9447ec6d160b68c0ba845c68a05c59226cce711eb3db312c022ccf9577be7";
@@ -34,9 +38,9 @@ const rpcResult = (method: string): unknown => {
     case "qrl_getBlockByNumber":
       return { hash: GENESIS };
     case "qrl_chainId":
-      return "0x301825";
+      return "0x301826";
     case "net_version":
-      return "3151909";
+      return "3151910";
     case "net_listening":
       return true;
     case "qrl_getBalance":
@@ -209,11 +213,11 @@ for (const { language, label, copy } of [
       };
       await writeStorage(worker, "local", {
         [SETTINGS_KEY]: settings,
-        [`v3:0x301825:${GENESIS}:BLOCKCHAINS`]: {
-          ACTIVE_BLOCKCHAIN: "0x301825",
+        [`${STORAGE_PREFIX}:BLOCKCHAINS`]: {
+          ACTIVE_BLOCKCHAIN: "0x301826",
           ALL_BLOCKCHAINS: [
             {
-              chainId: "0x301825",
+              chainId: "0x301826",
               chainName: "QRL fixture",
               rpcUrls: [`${fixture.origin}/rpc`],
               blockExplorerUrls: ["https://example.invalid"],

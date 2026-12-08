@@ -10,6 +10,7 @@ import type {
   TransactionHistoryEntry,
 } from "@/types/transactionHistory";
 import StorageUtil from "@/utilities/storageUtil";
+import { LEGACY_V3_CHAIN_ID } from "@/configuration/releaseProfile";
 import {
   needsReceipt,
   transactionFailureUpdate,
@@ -164,8 +165,14 @@ class TransactionHistoryStore {
     return merged.filter((tx) => tx.isQrc20Token);
   }
 
+  /** Entries still waiting on a receipt. An entry from the previous test
+   *  network (chain 3151909, 32-byte hashes) can never get one from the
+   *  current network, so it stays out of the receipt poll. */
   get pendingTransactions(): TransactionHistoryEntry[] {
-    return this.transactions.filter(needsReceipt);
+    return this.transactions.filter(
+      (tx) =>
+        needsReceipt(tx) && tx.chainId.toLowerCase() !== LEGACY_V3_CHAIN_ID,
+    );
   }
 
   /**
@@ -415,8 +422,10 @@ class TransactionHistoryStore {
    * the surface is destroyed between signing and that callback (closing the
    * popup does exactly that), nothing marks it, and the original sits
    * pending forever while its nonce has already been spent. Another
-   * transaction from the same account that reached a block with the same
-   * nonce is proof the original can never be mined, so it is settled here.
+   * transaction from the same account on the same chain that reached a block
+   * with the same nonce is proof the original can never be mined, so it is
+   * settled here. Nonces start over on every chain, so a transaction of
+   * another chain proves nothing.
    */
   async reconcileReplacedTransactions(accountAddress: string) {
     const stillPending = this.transactions.filter(needsReceipt);
@@ -425,6 +434,7 @@ class TransactionHistoryStore {
       const replacement = this.transactions.find(
         (other) =>
           other.nonce === tx.nonce &&
+          other.chainId.toLowerCase() === tx.chainId.toLowerCase() &&
           !other.isInternal &&
           reachedABlock(other) &&
           other.transactionHash.toLowerCase() !==

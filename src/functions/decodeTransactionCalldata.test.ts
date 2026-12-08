@@ -30,15 +30,15 @@ describe("decodeTransactionCalldata", () => {
   });
 
   it("uses the same selectors the encoder produces", () => {
-    // The QRL ABI word is 64 bytes, but the 4-byte selector is still the
-    // keccak prefix, so these match the familiar values.
+    // On QRL 2.0 the ABI word is 64 bytes and the 4-byte selector is the
+    // Keccak-512 prefix of the signature, so these differ from Ethereum's.
     expect(knownCalldataSelectors()).toEqual(
       expect.arrayContaining([
-        "0x095ea7b3",
-        "0xa9059cbb",
-        "0x23b872dd",
-        "0xa22cb465",
-        "0x2eb2c2d6",
+        "0x3828cc37",
+        "0xc230b8c8",
+        "0xf431c5b5",
+        "0x4f39e80f",
+        "0x1ece6cc2",
       ]),
     );
   });
@@ -53,7 +53,7 @@ describe("decodeTransactionCalldata", () => {
       action: CALLDATA_ACTIONS.APPROVE,
       // Shared with QRC-721, where the second argument is a token ID.
       standard: "QRC20_OR_QRC721",
-      selector: "0x095ea7b3",
+      selector: "0x3828cc37",
       spender: toChecksumAddress(SPENDER),
       amount: 25n,
       isUnlimitedAmount: false,
@@ -271,11 +271,11 @@ describe("decodeTransactionCalldata", () => {
   });
 
   it.each([
-    ["truncated arguments", "0x095ea7b31234"],
-    ["selector only", "0x095ea7b3"],
+    ["truncated arguments", "0x3828cc371234"],
+    ["selector only", "0x3828cc37"],
     ["shorter than a selector", "0x095e"],
     ["not hex at all", "not-calldata"],
-    ["hex with an odd tail", `0xa9059cbb${"zz".repeat(8)}`],
+    ["hex with an odd tail", `0xc230b8c8${"zz".repeat(8)}`],
   ])("falls back to raw for malformed calldata (%s)", (_label, data) => {
     const decoded = decodeTransactionCalldata(data);
 
@@ -286,9 +286,9 @@ describe("decodeTransactionCalldata", () => {
     const inputs = [
       "0x",
       "0x0",
-      "0x095ea7b3ff",
-      `0x2eb2c2d6${"ff".repeat(200)}`,
-      `0xa22cb465${"00".repeat(128)}`,
+      "0x3828cc37ff",
+      `0x1ece6cc2${"ff".repeat(200)}`,
+      `0x4f39e80f${"00".repeat(128)}`,
       null,
       {},
     ];
@@ -307,7 +307,7 @@ describe("decodeTransactionCalldata", () => {
 
     expect(decodeTransactionCalldata(short)).toEqual({
       status: "unknown",
-      selector: "0x095ea7b3",
+      selector: "0x3828cc37",
     });
   });
 
@@ -320,7 +320,7 @@ describe("decodeTransactionCalldata", () => {
 
     expect(decodeTransactionCalldata(padded)).toEqual({
       status: "unknown",
-      selector: "0x095ea7b3",
+      selector: "0x3828cc37",
     });
   });
 
@@ -332,8 +332,8 @@ describe("decodeTransactionCalldata", () => {
     const overflowWord = (1n << 300n).toString(16).padStart(128, "0");
 
     expect(
-      decodeTransactionCalldata(`0x095ea7b3${spenderWord}${overflowWord}`),
-    ).toEqual({ status: "unknown", selector: "0x095ea7b3" });
+      decodeTransactionCalldata(`0x3828cc37${spenderWord}${overflowWord}`),
+    ).toEqual({ status: "unknown", selector: "0x3828cc37" });
   });
 
   it("degrades to raw for a bool word that is neither zero nor one", () => {
@@ -341,8 +341,8 @@ describe("decodeTransactionCalldata", () => {
     const nonCanonicalBool = "02".padStart(128, "0");
 
     expect(
-      decodeTransactionCalldata(`0xa22cb465${operatorWord}${nonCanonicalBool}`),
-    ).toEqual({ status: "unknown", selector: "0xa22cb465" });
+      decodeTransactionCalldata(`0x4f39e80f${operatorWord}${nonCanonicalBool}`),
+    ).toEqual({ status: "unknown", selector: "0x4f39e80f" });
   });
 
   it("degrades to raw when a batch transfer pairs up unevenly", () => {
@@ -354,7 +354,7 @@ describe("decodeTransactionCalldata", () => {
 
     expect(decodeTransactionCalldata(mismatched)).toEqual({
       status: "unknown",
-      selector: "0x2eb2c2d6",
+      selector: "0x1ece6cc2",
     });
   });
 });

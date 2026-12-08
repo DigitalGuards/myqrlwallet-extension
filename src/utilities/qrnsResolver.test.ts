@@ -68,7 +68,7 @@ describe("native QNS resolver adapter", () => {
       params: [
         {
           to: REGISTRY,
-          data: `0x0178b8bf${ENCODED_ALICE_NODE}`,
+          data: `0xca378e35${ENCODED_ALICE_NODE}`,
         },
         "latest",
       ],
@@ -78,7 +78,7 @@ describe("native QNS resolver adapter", () => {
       params: [
         {
           to: RESOLVER,
-          data: `0x3b3b57de${ENCODED_ALICE_NODE}`,
+          data: `0x7714d97b${ENCODED_ALICE_NODE}`,
         },
         "latest",
       ],

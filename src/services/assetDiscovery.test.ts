@@ -12,7 +12,7 @@ import {
   MAX_EXPLORER_ROWS,
 } from "./assetDiscovery";
 
-const TESTNET_CHAIN_ID = "0x301825";
+const TESTNET_CHAIN_ID = "0x301826";
 const HOLDER = toChecksumAddress(`Q${"1".repeat(128)}`);
 
 const mockFetchJson = (body: unknown, ok = true, status = 200) => {

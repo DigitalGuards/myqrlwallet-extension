@@ -17,12 +17,12 @@ import { toCanonicalQrlAddress } from "@/utilities/addressUtil";
  * the surface never invents a summary it cannot back up.
  *
  * QRL 2.0 note: the ABI word is 64 bytes and an address fills a whole word,
- * so the byte offsets differ from Ethereum's. Selectors do not: they are
- * still the first four bytes of the keccak hash of the signature, which is
- * why `encodeFunctionSignature` below reproduces the familiar values
- * (`transfer(address,uint256)` is `0xa9059cbb` here too). They are computed
- * rather than hard-coded so the wallet can never disagree with the encoder
- * the rest of the extension signs with.
+ * so the byte offsets differ from Ethereum's. Selectors differ too: a
+ * selector is the first four bytes of the Keccak-512 hash of the signature
+ * (`transfer(address,uint256)` is `0xc230b8c8`, Ethereum's `0xa9059cbb`
+ * never matches). They come from `encodeFunctionSignature` at run time so the
+ * wallet can never disagree with the encoder the rest of the extension signs
+ * with.
  */
 
 /**

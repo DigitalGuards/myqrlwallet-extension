@@ -52,6 +52,8 @@ const REPO_ROOT = path.resolve(
   "..",
 );
 const EXTENSION_PATH = path.join(REPO_ROOT, "Extension");
+// The wallet's storage area keeps the name it had on the previous test
+// network (chain 3151909), so builds up to 1.4.7 and later builds share it.
 const STORAGE_PREFIX =
   "v3:0x301825:0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4";
 const DAPPS_KEY = `${STORAGE_PREFIX}:DAPPS`;
@@ -305,12 +307,12 @@ const rpcResult = (method: string): unknown => {
   switch (method) {
     case "qrl_getBlockByNumber":
       return {
-        hash: "0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4",
+        hash: "0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10",
       };
     case "qrl_chainId":
-      return "0x301825";
+      return "0x301826";
     case "net_version":
-      return "3151909";
+      return "3151910";
     case "net_listening":
       return true;
     case "qrl_blockNumber":
@@ -583,7 +585,9 @@ const onboardExtension = async (
   return extensionPage;
 };
 
-test("legacy QuantaSwap UI refuses a QIP-55 account before signing", async () => {
+// The QuantaSwap build pinned in CI (5d28594, chain 3151910) takes QIP-55
+// accounts; the legacy UI this test once ran against refused them.
+test("QuantaSwap UI takes the extension's QIP-55 account with no signing request", async () => {
   const order = makePortableOrder();
   const fixture = await startFixtureServer(order);
   const profile = await mkdtemp(path.join(tmpdir(), "quantaswap-ui-e2e-"));
@@ -625,10 +629,10 @@ test("legacy QuantaSwap UI refuses a QIP-55 account before signing", async () =>
         },
       "v3:0x301825:0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4:BLOCKCHAINS":
         {
-          ACTIVE_BLOCKCHAIN: "0x301825",
+          ACTIVE_BLOCKCHAIN: "0x301826",
           ALL_BLOCKCHAINS: [
             {
-              chainId: "0x301825",
+              chainId: "0x301826",
               chainName: "QRL E2E Testnet",
               rpcUrls: [`${fixture.origin}/rpc/qrl`],
               blockExplorerUrls: ["https://example.invalid"],
@@ -661,21 +665,28 @@ test("legacy QuantaSwap UI refuses a QIP-55 account before signing", async () =>
     ).toBeVisible();
 
     await quantaSwapPage.getByRole("button", { name: "ETH wallet" }).click();
+    await quantaSwapPage
+      .getByRole("button", { name: "E2E Ethereum Wallet" })
+      .click();
     await expect(
-      quantaSwapPage.getByTitle("View address on Etherscan"),
+      quantaSwapPage.getByRole("link", {
+        name: /^View ETH wallet 0x[0-9a-fA-F]{40} on Etherscan$/,
+      }),
     ).toBeVisible();
 
     await quantaSwapPage.getByRole("button", { name: "QRL wallet" }).click();
     await quantaSwapPage
-      .getByRole("button", { name: /MyQRLWallet Extension/ })
+      .getByRole("button", { name: /MyQRLWallet\s*Browser extension/ })
       .click();
     await waitForDAppRequest(serviceWorker, "qrl_requestAccounts");
     await approveCurrentRequest(extensionPage);
     await expect(
-      quantaSwapPage.getByText(/Wallet returned an invalid QRL account/),
+      quantaSwapPage.getByRole("link", {
+        name: /^View QRL wallet Q[0-9a-fA-F]{128} on ShorScan$/,
+      }),
     ).toBeVisible();
     await expect(
-      quantaSwapPage.getByTitle("View address on Zondscan"),
+      quantaSwapPage.getByText(/Wallet returned an invalid QRL account/),
     ).toHaveCount(0);
     expect(fixture.intentPosts).toEqual([]);
     const pendingMethod =

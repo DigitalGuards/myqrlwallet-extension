@@ -115,9 +115,9 @@ describe("unrestricted RPC response boundaries", () => {
       expect(execute).toHaveBeenCalledTimes(1);
     });
     expect(end).not.toHaveBeenCalled();
-    complete("0x301825");
+    complete("0x301826");
     await completion;
-    expect(response.result).toBe("0x301825");
+    expect(response.result).toBe("0x301826");
     expect(end).toHaveBeenCalledTimes(1);
   });
 

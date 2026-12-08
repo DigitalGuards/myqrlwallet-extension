@@ -1773,6 +1773,13 @@ class QrlStore {
     } = { error: "" };
 
     try {
+      // The replacement reuses the original's nonce, which only means
+      // something on the chain the original was sent on.
+      if (
+        originalTx.chainId.toLowerCase() !== this.signingChainId().toLowerCase()
+      ) {
+        throw new Error("The transaction was sent on another network.");
+      }
       const tier = overrides?.tier ?? "aggressive";
       const { maxFeePerGas: newMaxFee, maxPriorityFeePerGas: newPriorityFee } =
         await this.getGasFeeData({ ...overrides, tier });

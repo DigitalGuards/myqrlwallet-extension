@@ -22,6 +22,7 @@ import {
   POPUP_RESPONSE_TIMEOUT_MS,
   restrictedMethodsMiddleware,
 } from "./restrictedMethodsMiddleware";
+import { V3_CHAIN_ID } from "@/configuration/releaseProfile";
 
 const { mockIsLocked, mockOpenApprovalSurface } = vi.hoisted(() => ({
   mockIsLocked: vi
@@ -96,10 +97,16 @@ const validChain = () => ({
   iconUrls: ["https://icons.example.org/q.png"],
 });
 
-// A payload the signer really signs (pqSigning fixture, v1 scheme); its
-// domain chain 3151909 is the wallet's active, authorized chain.
-const validTypedData = (): Record<string, unknown> =>
-  structuredClone(canonical.schemeSigningVectors[1]?.payload ?? {});
+// A payload the signer really signs (pqSigning fixture, v1 scheme). The shared
+// vectors keep the domain chain they were made on (3151909, the same in the web
+// wallet's copy); the request names the wallet's active, authorized chain.
+const validTypedData = (): Record<string, unknown> => {
+  const payload = structuredClone(canonical.schemeSigningVectors[1]?.payload);
+  return {
+    ...payload,
+    domain: { ...payload.domain, chainId: String(Number(V3_CHAIN_ID)) },
+  };
+};
 
 /** Run a request and report whether it was refused before any prompt. */
 const run = async (req: JsonRpcRequest) => {

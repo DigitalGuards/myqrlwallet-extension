@@ -3,7 +3,7 @@ import {
   toCanonicalQrlAddress,
 } from "@/utilities/addressUtil";
 import type { BlockchainDataType } from "@/configuration/qrlBlockchainConfig";
-import { keccak_256 } from "@noble/hashes/sha3";
+import { keccak_256, keccak_512 } from "@noble/hashes/sha3";
 import { Web3RequestManager } from "@theqrl/web3-core";
 
 const utf8 = new TextEncoder();
@@ -23,8 +23,11 @@ const concatBytes = (first: Uint8Array, second: Uint8Array): Uint8Array => {
   return output;
 };
 
+// A selector is the first four bytes of the Keccak-512 hash of the signature
+// (Hyperion 0.4.0 and go-qrl). The namehash below stays Keccak-256, as the
+// registry contracts compute it.
 const selector = (signature: string): string =>
-  `0x${bytesToHex(keccak_256(utf8.encode(signature)).slice(0, 4))}`;
+  `0x${bytesToHex(keccak_512(utf8.encode(signature)).slice(0, 4))}`;
 
 const RESOLVER_SELECTOR = selector("resolver(bytes32)");
 const ADDRESS_SELECTOR = selector("addr(bytes32)");

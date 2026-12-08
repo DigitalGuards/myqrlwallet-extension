@@ -235,14 +235,14 @@ describe("qrlWallet_getProviderState", () => {
     getNetworkId.mockRejectedValue(new Error("Failed to fetch"));
     getActiveBlockChain.mockResolvedValue({
       ...ACTIVE_CHAIN,
-      chainId: "0x301825",
+      chainId: "0x301826",
     });
 
     await expect(
       executeUnrestrictedMethod(request("https://connected.example/swap")),
     ).resolves.toMatchObject({
-      chainId: "0x301825",
-      networkVersion: "3151909",
+      chainId: "0x301826",
+      networkVersion: "3151910",
       isUnlocked: true,
     });
   });

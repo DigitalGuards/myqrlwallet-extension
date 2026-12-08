@@ -19,7 +19,7 @@ export const LEGACY_TESTNET_RPC = "http://209.250.255.226:8545";
 
 const QRL_TESTNET_DATA = {
   chainId: V3_CHAIN_ID,
-  chainName: "QRL v3 Private",
+  chainName: "Testnet v3",
   rpcUrls: [QRL_TESTNET_RPC_PROXY],
   blockExplorerUrls: [V3_EXPLORER],
   nativeCurrency: {

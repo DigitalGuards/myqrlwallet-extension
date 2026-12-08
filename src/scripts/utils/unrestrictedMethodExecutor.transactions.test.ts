@@ -23,7 +23,7 @@ vi.mock("@/utilities/storageUtil", () => ({
 vi.mock("../lockManager/lockManager", () => ({ default: {} }));
 
 const ADDRESS = toChecksumAddress(`Q${"a".repeat(128)}`);
-const CUSTOM_CHAIN = { chainId: V3_CHAIN_ID, networkId: 3151909 };
+const CUSTOM_CHAIN = { chainId: V3_CHAIN_ID, networkId: 3151910 };
 const NORMALIZED_CUSTOM_CHAIN = {
   chainId: V3_CHAIN_ID,
   networkId: V3_CHAIN_ID,
@@ -184,7 +184,7 @@ describe.each([
     },
     {
       field: "omitted customChain.chainId",
-      common: { customChain: { networkId: 3151909 } },
+      common: { customChain: { networkId: 3151910 } },
       normalized: { customChain: { networkId: V3_CHAIN_ID } },
     },
     {
