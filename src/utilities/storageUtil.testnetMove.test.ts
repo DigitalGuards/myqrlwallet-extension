@@ -174,18 +174,36 @@ describe("move to the 512-bit test network", () => {
     const ORIGIN = "https://dapp.example";
 
     // A site record as 1.4.7 stored it.
-    const storeSite = (blockchains: BlockchainDataType[]) => {
+    const storeSite = (
+      blockchains: BlockchainDataType[],
+      chainCaveat: string[] = [],
+    ) => {
       localStore[`${V3_STORAGE_PREFIX}DAPPS`] = structuredClone({
         ALL_DAPPS: {
           [ORIGIN]: {
             urlOrigin: ORIGIN,
             accounts: [ACCOUNT],
             blockchains,
-            permissions: [],
+            permissions: [
+              {
+                invoker: ORIGIN,
+                parentCapability: "qrl_chains",
+                caveats: [
+                  { type: "restrictNetworkSwitching", value: chainCaveat },
+                ],
+              },
+            ],
           },
         },
       });
     };
+
+    const withChainCaveat = (value: string[]): unknown[] => [
+      expect.objectContaining({
+        parentCapability: "qrl_chains",
+        caveats: [{ type: "restrictNetworkSwitching", value }],
+      }),
+    ];
 
     it("carries a grant for the previous network over to the current testnet", async () => {
       storeSite([previousBuiltin(), customChain("0x1")]);
@@ -214,6 +232,39 @@ describe("move to the 512-bit test network", () => {
       const site = await StorageUtil.getDAppsConnectedAccountsData(ORIGIN);
 
       expect(chainIds(site?.blockchains ?? [])).toEqual([V3_CHAIN_ID]);
+    });
+
+    it("names the current testnet once in the site's chain caveat", async () => {
+      storeSite(
+        [previousBuiltin(), customChain("0x1")],
+        [LEGACY_V3_CHAIN_ID, "0x1", V3_CHAIN_ID],
+      );
+
+      const site = await StorageUtil.getDAppsConnectedAccountsData(ORIGIN);
+
+      expect(site?.permissions).toEqual(withChainCaveat([V3_CHAIN_ID, "0x1"]));
+    });
+
+    it("leaves a custom grant with the previous chain id as it is", async () => {
+      storeSite([customChain(LEGACY_V3_CHAIN_ID)], [LEGACY_V3_CHAIN_ID]);
+
+      const site = await StorageUtil.getDAppsConnectedAccountsData(ORIGIN);
+
+      expect(chainIds(site?.blockchains ?? [])).toEqual([LEGACY_V3_CHAIN_ID]);
+      expect(site?.permissions).toEqual(withChainCaveat([LEGACY_V3_CHAIN_ID]));
+    });
+
+    it("removes a carried-over grant with the current testnet", async () => {
+      storeSite(
+        [previousBuiltin(), customChain("0x1")],
+        [LEGACY_V3_CHAIN_ID, "0x1"],
+      );
+
+      await StorageUtil.removeDAppChain(ORIGIN, V3_CHAIN_ID);
+      const site = await StorageUtil.getDAppsConnectedAccountsData(ORIGIN);
+
+      expect(chainIds(site?.blockchains ?? [])).toEqual(["0x1"]);
+      expect(site?.permissions).toEqual(withChainCaveat(["0x1"]));
     });
   });
 });

@@ -54,6 +54,7 @@ import {
   isStoredBlockchain,
   isStoredKeystore,
   isString,
+  isStringArray,
   isStringRecord,
   isTokenContract,
   isTransactionHistoryEntry,
@@ -259,6 +260,44 @@ const moveRetiredTestnet = (
       return [];
     }
     return [chain];
+  });
+};
+
+// The built-in entry of the previous test network, as 1.4.7 stored it.
+const isRetiredTestnetEntry = (chain: unknown): boolean =>
+  isStoredBlockchain(chain) &&
+  !chain.isCustomChain &&
+  matchesStoredChain(chain.chainId, LEGACY_V3_CHAIN_ID);
+
+// The qrl_chains caveat of a site connected on 1.4.7 names the previous
+// chain id. It names the current testnet in its place (once), as the site's
+// grants do after moveRetiredTestnet, so wallet_getPermissions agrees with
+// the chains the site may use.
+const moveRetiredTestnetCaveat = (permissions: unknown): unknown => {
+  if (!Array.isArray(permissions)) return permissions;
+  return permissions.map((permission: unknown) => {
+    if (!isRecord(permission) || !Array.isArray(permission.caveats))
+      return permission;
+    return {
+      ...permission,
+      caveats: permission.caveats.map((caveat: unknown) => {
+        if (
+          !isRecord(caveat) ||
+          caveat.type !== "restrictNetworkSwitching" ||
+          !isStringArray(caveat.value)
+        )
+          return caveat;
+        const value: string[] = [];
+        for (const chainId of caveat.value) {
+          const moved = matchesStoredChain(chainId, LEGACY_V3_CHAIN_ID)
+            ? V3_CHAIN_ID
+            : chainId;
+          if (!value.some((kept) => matchesStoredChain(kept, moved)))
+            value.push(moved);
+        }
+        return { ...caveat, value };
+      }),
+    };
   });
 };
 
@@ -1160,17 +1199,22 @@ const StorageUtil = {
       .map(toCanonicalQrlAddress);
     if (accounts.length === 0) return undefined;
 
-    const permissions = normalizeStoredPermissions(storedData.permissions);
     // A site connected on 1.4.7 holds a grant for the previous test
     // network's built-in entry. It becomes a grant for the current testnet;
     // without it the site reads as connected while every request for chain
     // 3151910 is refused.
-    const blockchains = moveRetiredTestnet(
-      (Array.isArray(storedData.blockchains)
-        ? storedData.blockchains
-        : []
-      ).filter(isStoredBlockchain),
-    ).map((chain) => sanitizeQrnsRegistry(chain, false));
+    const storedChains = (
+      Array.isArray(storedData.blockchains) ? storedData.blockchains : []
+    ).filter(isStoredBlockchain);
+    const blockchains = moveRetiredTestnet(storedChains).map((chain) =>
+      sanitizeQrnsRegistry(chain, false),
+    );
+    const storedPermissions = normalizeStoredPermissions(
+      storedData.permissions,
+    );
+    const permissions = storedChains.some(isRetiredTestnetEntry)
+      ? moveRetiredTestnetCaveat(storedPermissions)
+      : storedPermissions;
     return { ...storedData, accounts, blockchains, permissions };
   },
 
@@ -1217,6 +1261,10 @@ const StorageUtil = {
       DAPPS_IDENTIFIER,
       ALL_DAPPS_IDENTIFIER,
     );
+    // A grant 1.4.7 stored for the previous test network reads as one for
+    // the current testnet (getDAppsConnectedAccountsData), so removing the
+    // current testnet removes that grant and its caveat id too.
+    const removesCurrentTestnet = matchesStoredChain(chainId, V3_CHAIN_ID);
     let changed = false;
     for (const [origin, data] of Object.entries(allDApps)) {
       if (
@@ -1224,10 +1272,15 @@ const StorageUtil = {
         (origin !== urlOrigin && data.urlOrigin !== urlOrigin)
       )
         continue;
+      const removesRetired =
+        removesCurrentTestnet &&
+        Array.isArray(data.blockchains) &&
+        data.blockchains.some(isRetiredTestnetEntry);
       if (Array.isArray(data.blockchains)) {
         const remaining: unknown[] = data.blockchains.filter(
           (value: unknown) =>
-            !matchesStoredChain(getStoredValue(value, "chainId"), chainId),
+            !matchesStoredChain(getStoredValue(value, "chainId"), chainId) &&
+            !(removesRetired && isRetiredTestnetEntry(value)),
         );
         if (remaining.length !== data.blockchains.length) {
           data.blockchains = remaining;
@@ -1238,7 +1291,9 @@ const StorageUtil = {
         revokeStoredCaveats(
           data.permissions,
           "restrictNetworkSwitching",
-          (value) => matchesStoredChain(value, chainId),
+          (value) =>
+            matchesStoredChain(value, chainId) ||
+            (removesRetired && matchesStoredChain(value, LEGACY_V3_CHAIN_ID)),
         )
       )
         changed = true;
