@@ -22,7 +22,7 @@ import {
   TransactionFactory,
   signTransaction,
 } from "@theqrl/web3-qrl-accounts";
-import { bytesToHex, hexToBytes, sha3Raw } from "@theqrl/web3-utils";
+import { bytesToHex, hexToBytes, keccak512 } from "@theqrl/web3-utils";
 import QrlSendTransactionForContent from "./QrlSendTransactionForContent";
 import QrlSendTransaction, {
   SEND_TRANSACTION_TYPES,
@@ -161,9 +161,10 @@ vi.mock(
 // path in QrlSendTransactionForContent relies on (F2). The mnemonic path
 // gets its precomputed hash straight from signTransaction's own result; the
 // Ledger path only gets raw signed bytes back and has to derive the same
-// hash itself with sha3Raw. Same seed fixture as
+// hash itself with keccak512 (QRL 2.0 transaction hashes are Keccak-512).
+// Same seed fixture as
 // src/functions/qip55Web3Composition.test.ts.
-describe("hash parity between signTransaction's own hash and sha3Raw(rawTransaction)", () => {
+describe("hash parity between signTransaction's own hash and keccak512(rawTransaction)", () => {
   it("matches for a mnemonic-signed transaction, so the Ledger path can reuse it for raw bytes", async () => {
     const unsigned = FeeMarketEIP1559Transaction.fromTxData({
       chainId: 1,
@@ -178,7 +179,7 @@ describe("hash parity between signTransaction's own hash and sha3Raw(rawTransact
     });
     const signed = await signTransaction(unsigned, EXTENDED_SEED);
 
-    expect(sha3Raw(signed.rawTransaction)).toBe(signed.transactionHash);
+    expect(keccak512(signed.rawTransaction)).toBe(signed.transactionHash);
   });
 });
 
@@ -213,7 +214,7 @@ describe("QrlSendTransactionForContent", () => {
     );
 
   const zndTransferRequest = {
-    chainId: "0x301825",
+    chainId: "0x301826",
     from: SENDER_ADDRESS,
     to: RECIPIENT_ADDRESS,
     value: "0x30",
@@ -222,7 +223,7 @@ describe("QrlSendTransactionForContent", () => {
   };
 
   const contractDeploymentRequest = {
-    chainId: "0x301825",
+    chainId: "0x301826",
     data: "0x608060405234",
     from: SENDER_ADDRESS,
     gas: "0x1cbb3",
@@ -231,7 +232,7 @@ describe("QrlSendTransactionForContent", () => {
   };
 
   const contractInteractionRequest = {
-    chainId: "0x301825",
+    chainId: "0x301826",
     from: SENDER_ADDRESS,
     to: CONTRACT_ADDRESS,
     data: "0x608060405234",
@@ -279,7 +280,7 @@ describe("QrlSendTransactionForContent", () => {
       dAppRequestStore: {
         dAppRequestData: {
           params: [overrides.requestParams || zndTransferRequest],
-          authorizedChainId: "0x301825",
+          authorizedChainId: "0x301826",
         },
         setOnPermissionCallBack: (cb) => {
           // The store hands every permission callback a recorder bound to
@@ -348,7 +349,7 @@ describe("QrlSendTransactionForContent", () => {
       const authorized = {
         canProceed: true,
         proceedError: undefined,
-        authorizedChainId: "0x301825",
+        authorizedChainId: "0x301826",
       };
       authorization
         .mockResolvedValueOnce(authorized)
@@ -381,7 +382,7 @@ describe("QrlSendTransactionForContent", () => {
       );
       await act(async () => invokePermissionCallback(true));
       expect(signTransaction).toHaveBeenCalledWith(
-        objectContaining({ chainId: "0x301825" }),
+        objectContaining({ chainId: "0x301826" }),
         "0xhexseed",
       );
       expect(sendRawTransaction).not.toHaveBeenCalled();
@@ -743,7 +744,7 @@ describe("QrlSendTransactionForContent", () => {
           await settled;
         });
 
-        const expectedHash = sha3Raw("0xdeadbeef1111");
+        const expectedHash = keccak512("0xdeadbeef1111");
         expect(addToResponseData).toHaveBeenCalledWith({
           error: objectContaining({
             message: stringContaining(expectedHash),
@@ -759,7 +760,7 @@ describe("QrlSendTransactionForContent", () => {
     });
 
     it("fails closed when the Ledger returns a malformed (non-hex) blob", async () => {
-      // sha3Raw falls back to hashing a string's UTF-8 bytes for anything
+      // keccak512 falls back to hashing a string's UTF-8 bytes for anything
       // that is not strict hex, which would produce a hash for a
       // "transaction" that was never actually signed. isHexStrict must
       // reject it before that happens.
@@ -1787,7 +1788,7 @@ describe("QrlSendTransactionForContent", () => {
         store.dAppRequestStore.dAppRequestData = {
           method: "qrl_sendTransaction",
           params,
-          authorizedChainId: "0x301825",
+          authorizedChainId: "0x301826",
         };
         renderComponent(store, {
           transactionType: SEND_TRANSACTION_TYPES.QRL_TRANSFER,
@@ -1815,7 +1816,7 @@ describe("QrlSendTransactionForContent", () => {
         store.dAppRequestStore.dAppRequestData = {
           method: "qrl_sendTransaction",
           params: { 0: { ...zndTransferRequest, value } },
-          authorizedChainId: "0x301825",
+          authorizedChainId: "0x301826",
         };
         renderComponent(store, {
           transactionType: SEND_TRANSACTION_TYPES.QRL_TRANSFER,
@@ -2013,7 +2014,7 @@ describe("QrlSendTransactionForContent", () => {
         vi.mocked(revalidateAuthorizedDAppRequest).mockResolvedValue({
           canProceed: true,
           proceedError: undefined,
-          authorizedChainId: "0x301825",
+          authorizedChainId: "0x301826",
         });
       });
 
@@ -2164,7 +2165,7 @@ describe("QrlSendTransactionForContent", () => {
         "authorizes, formats, signs and records $label",
         async ({ requestParams, expectedAmount }) => {
           const instance = new Web3().qrl;
-          instance.defaultNetworkId = 3151909;
+          instance.defaultNetworkId = 3151910;
           const account = instance.accounts.seedToAccount(EXTENDED_SEED);
           const signer = vi.spyOn(instance.accounts, "signTransaction");
           const send = vi
@@ -2175,14 +2176,14 @@ describe("QrlSendTransactionForContent", () => {
                 return Promise.resolve("0x186a0");
               if (method === "qrl_getTransactionCount")
                 return Promise.resolve("0x0");
-              if (method === "qrl_chainId") return Promise.resolve("0x301825");
-              if (method === "net_version") return Promise.resolve("3151909");
+              if (method === "qrl_chainId") return Promise.resolve("0x301826");
+              if (method === "net_version") return Promise.resolve("3151910");
               if (
                 method === "qrl_sendRawTransaction" &&
                 Array.isArray(params) &&
                 typeof params[0] === "string"
               ) {
-                return Promise.resolve(sha3Raw(params[0]));
+                return Promise.resolve(keccak512(params[0]));
               }
               throw new Error(`Unexpected RPC call: ${method}`);
             });
@@ -2204,7 +2205,7 @@ describe("QrlSendTransactionForContent", () => {
               dAppRequestData: {
                 method: "qrl_sendTransaction",
                 params: [request],
-                authorizedChainId: "0x301825",
+                authorizedChainId: "0x301826",
                 requestData: {
                   senderData: { url: "https://dapp.example" },
                 },
@@ -2297,12 +2298,12 @@ describe("QrlSendTransactionForContent", () => {
             "data" in requestParams ? (requestParams.data ?? "0x") : "0x",
           );
           expect(record).toHaveBeenCalledExactlyOnceWith({
-            transactionHash: sha3Raw(rawTransaction),
+            transactionHash: keccak512(rawTransaction),
           });
           expect(addTransaction).toHaveBeenCalledExactlyOnceWith(
             account.address,
             objectContaining({
-              transactionHash: sha3Raw(rawTransaction),
+              transactionHash: keccak512(rawTransaction),
               pendingStatus: "pending",
               amount: expectedAmount,
             }),
@@ -2326,8 +2327,8 @@ describe("QrlSendTransactionForContent", () => {
       ): Promise<Record<string, unknown>> => {
         const sent: unknown[] = [];
         const answers: Record<string, unknown> = {
-          qrl_chainId: "0x301825",
-          net_version: "3151909",
+          qrl_chainId: "0x301826",
+          net_version: "3151910",
           qrl_getTransactionCount: "0x1",
           qrl_estimateGas: "0x186a0",
           qrl_maxPriorityFeePerGas: "0x3b9aca00",
@@ -2335,7 +2336,7 @@ describe("QrlSendTransactionForContent", () => {
           qrl_getBlockByNumber: {
             baseFeePerGas: "0x3b9aca00",
             number: "0x10",
-            hash: `0x${"11".repeat(32)}`,
+            hash: `0x${"11".repeat(64)}`,
             transactions: [],
           },
         };
@@ -2387,7 +2388,7 @@ describe("QrlSendTransactionForContent", () => {
         canProceed = true,
       ) => {
         const instance = new Web3().qrl;
-        instance.defaultNetworkId = 3151909;
+        instance.defaultNetworkId = 3151910;
         const signer = vi.spyOn(instance.accounts, "signTransaction");
         const send = vi
           .spyOn(instance.requestManager, "send")
@@ -2396,14 +2397,14 @@ describe("QrlSendTransactionForContent", () => {
             if (method === "qrl_estimateGas") return Promise.resolve("0x186a0");
             if (method === "qrl_getTransactionCount")
               return Promise.resolve("0x7");
-            if (method === "qrl_chainId") return Promise.resolve("0x301825");
-            if (method === "net_version") return Promise.resolve("3151909");
+            if (method === "qrl_chainId") return Promise.resolve("0x301826");
+            if (method === "net_version") return Promise.resolve("3151910");
             if (
               method === "qrl_sendRawTransaction" &&
               Array.isArray(params) &&
               typeof params[0] === "string"
             ) {
-              return Promise.resolve(sha3Raw(params[0]));
+              return Promise.resolve(keccak512(params[0]));
             }
             throw new Error(`Unexpected RPC call: ${method}`);
           });
@@ -2417,7 +2418,7 @@ describe("QrlSendTransactionForContent", () => {
             dAppRequestData: {
               method: "qrl_sendTransaction",
               params: [stored],
-              authorizedChainId: "0x301825",
+              authorizedChainId: "0x301826",
               requestData: {
                 senderData: { url: "https://dapp.example" },
               },
@@ -2471,8 +2472,8 @@ describe("QrlSendTransactionForContent", () => {
           CONTRACT_ADDRESS,
         );
         // The library names the call data `input`, and sends no `data` and
-        // no type.
-        expect(fromLibrary.input).toMatch(/^0xf340fa01/);
+        // no type. `deposit(address)` is 0x3a72a5d1 with Keccak-512.
+        expect(fromLibrary.input).toMatch(/^0x3a72a5d1/);
         expect(fromLibrary).not.toHaveProperty("data");
         expect(fromLibrary).not.toHaveProperty("type");
 
@@ -2500,7 +2501,7 @@ describe("QrlSendTransactionForContent", () => {
         );
         expect(decoded.verifySignature()).toBe(true);
         expect(record).toHaveBeenCalledExactlyOnceWith({
-          transactionHash: sha3Raw(rawTransaction),
+          transactionHash: keccak512(rawTransaction),
         });
       }, 60000);
 
@@ -2820,7 +2821,7 @@ describe("QrlSendTransactionForContent fee disclosure", () => {
         dAppRequestData: {
           params: [
             {
-              chainId: "0x301825",
+              chainId: "0x301826",
               from: SENDER_ADDRESS,
               to: CONTRACT_ADDRESS,
               data: "0x60806040",
@@ -3061,7 +3062,7 @@ describe("QrlSendTransactionForContent fee pinning", () => {
       dAppRequestStore: {
         dAppRequestData: {
           params: [requestParams],
-          authorizedChainId: "0x301825",
+          authorizedChainId: "0x301826",
         },
         setOnPermissionCallBack: (callback) => {
           approve = () => callback(true, addToResponseData);
@@ -3087,7 +3088,7 @@ describe("QrlSendTransactionForContent fee pinning", () => {
 
   // 42,000, so the maximum fee never coincides with the 21,000 estimate.
   const transferRequest = {
-    chainId: "0x301825",
+    chainId: "0x301826",
     from: SENDER_ADDRESS,
     to: RECIPIENT_ADDRESS,
     value: "0x30",
@@ -3096,7 +3097,7 @@ describe("QrlSendTransactionForContent fee pinning", () => {
   };
 
   const interactionRequest = {
-    chainId: "0x301825",
+    chainId: "0x301826",
     from: SENDER_ADDRESS,
     to: CONTRACT_ADDRESS,
     data: "0x608060405234",
@@ -3200,7 +3201,7 @@ describe("QrlSendTransactionForContent fee pinning", () => {
       dAppRequestStore: {
         dAppRequestData: {
           params: [transferRequest],
-          authorizedChainId: "0x301825",
+          authorizedChainId: "0x301826",
         },
         setOnPermissionCallBack: (callback) => {
           approve = () => callback(true, addToResponseData);
@@ -3282,7 +3283,7 @@ describe("QrlSendTransactionForContent deployment bytecode", () => {
             dAppRequestData: {
               params: [
                 {
-                  chainId: "0x301825",
+                  chainId: "0x301826",
                   from: SENDER_ADDRESS,
                   data: approveCalldata,
                   gas: "0x1cbb3",

@@ -1,4 +1,5 @@
 import {
+  LEGACY_V3_CHAIN_ID,
   LEGACY_V3_EXPLORERS,
   V3_CHAIN_ID,
   V3_EXPLORER,
@@ -559,11 +560,32 @@ const StorageUtil = {
       storedBlockchains,
       ALL_BLOCKCHAINS_IDENTIFIER,
     );
-    const chains = getStorageArray(
+    const storedChainsList = getStorageArray(
       storedChains,
       ALL_BLOCKCHAINS_IDENTIFIER,
       QRL_BLOCKCHAINS,
     ).filter(isStoredBlockchain);
+    // Builds up to 1.4.7 stored the built-in entry of the previous test
+    // network (chain 3151909, retired). It becomes the built-in entry of the
+    // current network, so the network list, the active chain and every dApp
+    // see the new chain. When the list already holds the current chain id
+    // (a later build saved it, or the user added it as a custom chain) the old
+    // entry is dropped, so the chain is never listed twice. A custom chain
+    // with the old chain id is the user's record and stays.
+    const currentTestnet = QRL_BLOCKCHAINS.find(
+      (chain) => chain.chainId === V3_CHAIN_ID,
+    );
+    const holdsCurrentTestnet = storedChainsList.some(
+      (chain) => chain.chainId.toLowerCase() === V3_CHAIN_ID,
+    );
+    const chains = storedChainsList.flatMap((chain) =>
+      !chain.isCustomChain &&
+      chain.chainId.toLowerCase() === LEGACY_V3_CHAIN_ID
+        ? holdsCurrentTestnet || currentTestnet === undefined
+          ? []
+          : [{ ...currentTestnet }]
+        : [chain],
+    );
     // Read-time migrations. Stored lists persisted before 0.4.10 still carry
     // the cleartext builtin-testnet RPC: rewrite only that exact default on
     // non-custom chains; custom chains and user-edited URLs are untouched.

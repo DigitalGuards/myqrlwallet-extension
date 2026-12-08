@@ -39,7 +39,7 @@ vi.mock("webextension-polyfill", () => {
 // A stand-in for the launch-day pin. No build ships these values.
 const TEST_MAINNET: PinnedNetwork = {
   chainId: "0x1b3a7",
-  genesisHash: `0x${"ab".repeat(32)}`,
+  genesisHash: `0x${"ab".repeat(64)}`,
   rpcUrl: "https://qrlwallet.com/api/qrl-rpc/mainnet",
   explorer: null,
 };
@@ -100,7 +100,7 @@ describe("mainnet built-in migration", () => {
   it("changes nothing while mainnet is dormant", async () => {
     const { StorageUtil, config } = await loadStorage(null);
     const stored = {
-      ACTIVE_BLOCKCHAIN: "0x301825",
+      ACTIVE_BLOCKCHAIN: "0x301826",
       ALL_BLOCKCHAINS: [config.DEFAULT_BLOCKCHAIN, customChain("0x1")],
     };
     localStore[BLOCKCHAINS_KEY] = structuredClone(stored);
@@ -111,7 +111,7 @@ describe("mainnet built-in migration", () => {
     expect(chains).toEqual(stored.ALL_BLOCKCHAINS);
     expect(JSON.stringify(localStore)).toBe(before);
     expect(chainIds(await StorageUtil.getAllBlockChains())).toEqual([
-      "0x301825",
+      "0x301826",
       "0x1",
     ]);
   });
@@ -119,23 +119,23 @@ describe("mainnet built-in migration", () => {
   it("gives a fresh dormant install the testnet alone", async () => {
     const { StorageUtil } = await loadStorage(null);
     expect(chainIds(await StorageUtil.getAllBlockChains())).toEqual([
-      "0x301825",
+      "0x301826",
     ]);
-    expect((await StorageUtil.getActiveBlockChain()).chainId).toBe("0x301825");
+    expect((await StorageUtil.getActiveBlockChain()).chainId).toBe("0x301826");
   });
 
   it("appends the pinned mainnet built-in to an existing list exactly once", async () => {
     const { StorageUtil, config } = await loadStorage(TEST_MAINNET);
     const custom = customChain("0x1");
     localStore[BLOCKCHAINS_KEY] = {
-      ACTIVE_BLOCKCHAIN: "0x301825",
+      ACTIVE_BLOCKCHAIN: "0x301826",
       ALL_BLOCKCHAINS: [config.QRL_BLOCKCHAINS[0], custom],
     };
 
     const first = await StorageUtil.getAllBlockChains();
     const second = await StorageUtil.getAllBlockChains();
 
-    expect(chainIds(first)).toEqual(["0x301825", "0x1", "0x1b3a7"]);
+    expect(chainIds(first)).toEqual(["0x301826", "0x1", "0x1b3a7"]);
     expect(second).toEqual(first);
     expect(first[2]).toEqual(config.QRL_MAINNET_BLOCKCHAIN);
 
@@ -143,32 +143,32 @@ describe("mainnet built-in migration", () => {
     // reading the persisted list still holds it once.
     await StorageUtil.setAllBlockChains(first);
     const persisted = await StorageUtil.getAllBlockChains();
-    expect(chainIds(persisted)).toEqual(["0x301825", "0x1", "0x1b3a7"]);
+    expect(chainIds(persisted)).toEqual(["0x301826", "0x1", "0x1b3a7"]);
 
     // The active chain stays the testnet.
-    expect((await StorageUtil.getActiveBlockChain()).chainId).toBe("0x301825");
+    expect((await StorageUtil.getActiveBlockChain()).chainId).toBe("0x301826");
   });
 
   it("gives a fresh pinned install the testnet first and mainnet once", async () => {
     const { StorageUtil } = await loadStorage(TEST_MAINNET);
     expect(chainIds(await StorageUtil.getAllBlockChains())).toEqual([
-      "0x301825",
+      "0x301826",
       "0x1b3a7",
     ]);
-    expect((await StorageUtil.getActiveBlockChain()).chainId).toBe("0x301825");
+    expect((await StorageUtil.getActiveBlockChain()).chainId).toBe("0x301826");
   });
 
   it("leaves a custom chain that already holds the mainnet chain ID alone", async () => {
     const { StorageUtil, config } = await loadStorage(TEST_MAINNET);
     const ownNode = customChain("0x1B3A7");
     localStore[BLOCKCHAINS_KEY] = {
-      ACTIVE_BLOCKCHAIN: "0x301825",
+      ACTIVE_BLOCKCHAIN: "0x301826",
       ALL_BLOCKCHAINS: [config.QRL_BLOCKCHAINS[0], ownNode],
     };
 
     const chains = await StorageUtil.getAllBlockChains();
 
-    expect(chainIds(chains)).toEqual(["0x301825", "0x1B3A7"]);
+    expect(chainIds(chains)).toEqual(["0x301826", "0x1B3A7"]);
     expect(chains[1]).toEqual(ownNode);
   });
 });

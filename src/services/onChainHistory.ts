@@ -27,10 +27,10 @@ export type OnChainHistoryPage = {
   failed: boolean;
 };
 
-// A transaction hash is 32 bytes of hex. The hash becomes a row id and an
-// explorer link, so anything else is not a row worth showing.
+// A transaction hash is 64 bytes of hex (Keccak-512). The hash becomes a row
+// id and an explorer link, so anything else is not a row worth showing.
 const isTransactionHash = (value: unknown): value is string =>
-  typeof value === "string" && /^(?:0x)?[0-9a-fA-F]{64}$/.test(value);
+  typeof value === "string" && /^(?:0x)?[0-9a-fA-F]{128}$/.test(value);
 
 // Party fields are shown as addresses. A value that is a QRL address is
 // kept as the explorer spelled it; anything else is dropped (contract

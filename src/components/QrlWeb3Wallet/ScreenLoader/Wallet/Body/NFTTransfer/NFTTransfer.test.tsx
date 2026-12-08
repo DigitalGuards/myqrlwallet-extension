@@ -198,7 +198,7 @@ describe("NFTTransfer", () => {
         expect(mockResolveQrnsName).toHaveBeenCalledWith(
           "alice.qrl",
           expect.objectContaining({
-            chainId: "0x301825",
+            chainId: "0x301826",
             defaultRpcUrl: QRNS_RPC_URL,
             qrnsRegistryAddress: QRNS_REGISTRY,
           }),
@@ -312,7 +312,7 @@ describe("NFTTransfer", () => {
         expect(mockResolveQrnsName).toHaveBeenCalledWith(
           "alice.qrl",
           expect.objectContaining({
-            chainId: "0x301825",
+            chainId: "0x301826",
             defaultRpcUrl: QRNS_RPC_URL,
             qrnsRegistryAddress: QRNS_REGISTRY,
           }),
@@ -328,7 +328,7 @@ describe("NFTTransfer", () => {
         expect(mockResolveQrnsName).toHaveBeenCalledWith(
           "bob.qrl",
           expect.objectContaining({
-            chainId: "0x301825",
+            chainId: "0x301826",
             defaultRpcUrl: QRNS_RPC_URL,
             qrnsRegistryAddress: QRNS_REGISTRY,
           }),

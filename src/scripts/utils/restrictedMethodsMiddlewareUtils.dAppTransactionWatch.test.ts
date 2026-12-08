@@ -30,13 +30,13 @@ describe("registerDAppTransactionWatchIfApproved", () => {
     await registerDAppTransactionWatchIfApproved(
       sendTransactionRequest(ACCOUNT),
       "0xtxhash",
-      "0x301825",
+      "0x301826",
     );
 
     expect(mockRegisterWatch).toHaveBeenCalledWith({
       hash: "0xtxhash",
       account: ACCOUNT,
-      chainId: "0x301825",
+      chainId: "0x301826",
     });
   });
 
@@ -71,7 +71,7 @@ describe("registerDAppTransactionWatchIfApproved", () => {
       await registerDAppTransactionWatchIfApproved(
         sendTransactionRequest(ACCOUNT),
         transactionHash,
-        "0x301825",
+        "0x301826",
       );
 
       expect(mockRegisterWatch).not.toHaveBeenCalled();
@@ -84,7 +84,7 @@ describe("registerDAppTransactionWatchIfApproved", () => {
       await registerDAppTransactionWatchIfApproved(
         sendTransactionRequest(from),
         "0xtxhash",
-        "0x301825",
+        "0x301826",
       );
 
       expect(mockRegisterWatch).not.toHaveBeenCalled();
@@ -109,7 +109,7 @@ describe("registerDAppTransactionWatchIfApproved", () => {
         registerDAppTransactionWatchIfApproved(
           sendTransactionRequest(ACCOUNT),
           "0xtxhash",
-          "0x301825",
+          "0x301826",
         ),
       ).resolves.toBeUndefined();
 

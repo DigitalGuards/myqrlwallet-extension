@@ -1,6 +1,5 @@
-// ERC-721 interface ID: 0x80ac58cd
-// ERC-721 Enumerable interface ID: 0x780e9d63
-// ERC-165 (supportsInterface) interface ID: 0x01ffc9a7
+// Interface ids on QRL 2.0 (Keccak-512 selectors): see ERC_721_INTERFACE_ID
+// and its neighbours at the end of this file.
 
 export const QRC_721_CONTRACT_ABI = [
   // ERC-165
@@ -166,9 +165,14 @@ export const QRC_1155_CONTRACT_ABI = [
   },
 ] as const;
 
-export const ERC_721_INTERFACE_ID = "0x80ac58cd";
-export const ERC_721_ENUMERABLE_INTERFACE_ID = "0x780e9d63";
-export const ERC_1155_INTERFACE_ID = "0xd9b67a26";
+// On QRL 2.0 a function selector is the first four bytes of the Keccak-512
+// hash of its signature, so each interface id is the XOR of the Keccak-512
+// selectors of the standard interface (Hyperion 0.4.0 compiles
+// type(IERC721).interfaceId to the same value). The Ethereum ids never match
+// a QRL 2.0 contract. nftToken.interfaceIds.test.ts derives each id again.
+export const ERC_721_INTERFACE_ID = "0x3a8c2d9a";
+export const ERC_721_ENUMERABLE_INTERFACE_ID = "0xe90ed9c5";
+export const ERC_1155_INTERFACE_ID = "0xbb33802f";
 
 export const NFT_UNITS_OF_GAS = 150000;
 export const NFT_ITEMS_DISPLAY_LIMIT = 4;

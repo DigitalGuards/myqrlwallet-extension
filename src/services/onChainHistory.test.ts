@@ -3,7 +3,7 @@ import { EXPLORER_TIMEOUT_MS } from "@/configuration/assetDiscoveryConfig";
 import { fetchOnChainHistory, ON_CHAIN_PAGE_SIZE } from "./onChainHistory";
 
 const ADDRESS = "Q6153d37Fa4DA7193E6219DCBd2bBe62Fa12905b1";
-const CHAIN = "0x301825";
+const CHAIN = "0x301826";
 
 // One realistic row from the live zondscan aggregate endpoint.
 const sampleRow = {
@@ -13,7 +13,7 @@ const sampleRow = {
   Address: "Qc1b1df9180b798534a67816da90f072e976bb4e4",
   From: `Q${"61".repeat(64)}`,
   To: `Q${"c1".repeat(64)}`,
-  TxHash: "0xa0ac2873d4d76142bc4619473a9a639f1ce8e73ccd08ad2c0cbf175ce331bcc6",
+  TxHash: "0xa0ac2873d4d76142bc4619473a9a639f1ce8e73ccd08ad2c0cbf175ce331bcc6f0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad",
   TimeStamp: "0x6a4fb2e4",
   Amount: "750.000000000000000000",
   PaidFees: "0.000052500000147000",
@@ -26,7 +26,7 @@ const sampleRow = {
 const sampleInternalRow = {
   Type: "CALL",
   CallType: "call",
-  Hash: "0x421b1d9d4c41a6f1d699621dbd4980c78386a51910853f9f90d10ffcb710d8da",
+  Hash: "0x421b1d9d4c41a6f1d699621dbd4980c78386a51910853f9f90d10ffcb710d8dacb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10aa",
   From: `Q${"94".repeat(64)}`,
   To: `Q${"79".repeat(64)}`,
   Input: "0x",
@@ -253,7 +253,7 @@ describe("fetchOnChainHistory", () => {
           transactions_by_address: [
             sampleRow,
             row,
-            { ...sampleRow, TxHash: `0x${"5e".repeat(32)}` },
+            { ...sampleRow, TxHash: `0x${"5e".repeat(64)}` },
           ],
           transactions_count: 8,
           internal_transactions_by_address: [sampleInternalRow],
@@ -267,7 +267,7 @@ describe("fetchOnChainHistory", () => {
       expect(page.totalCount).toBe(8);
       expect(page.entries.map((entry) => entry.id)).toEqual([
         sampleRow.TxHash,
-        `0x${"5e".repeat(32)}`,
+        `0x${"5e".repeat(64)}`,
         `${sampleInternalRow.Hash}-internal-1`,
       ]);
     },
@@ -482,7 +482,7 @@ describe("fetchOnChainHistory", () => {
       okResponse({
         transactions_by_address: Array.from({ length: 3000 }, (_unused, i) => ({
           ...sampleRow,
-          TxHash: `0x${i.toString(16).padStart(64, "0")}`,
+          TxHash: `0x${i.toString(16).padStart(128, "0")}`,
         })),
         transactions_count: 3000,
         internal_transactions_by_address: Array.from(

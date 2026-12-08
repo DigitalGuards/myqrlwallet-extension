@@ -359,6 +359,26 @@ describe("TransactionHistoryStore", () => {
     expect(store.pendingTransactions).toEqual([pending]);
   });
 
+  it("leaves pending entries of the previous test network out of the receipt poll", () => {
+    const store = new TransactionHistoryStore();
+    const current = makeSampleEntry({
+      pendingStatus: "pending",
+      transactionHash: `0x${"ab".repeat(64)}`,
+      chainId: "0x301826",
+    });
+    const previous = makeSampleEntry({
+      pendingStatus: "pending",
+      transactionHash: `0x${"cd".repeat(32)}`,
+      chainId: "0x301825",
+    });
+
+    store.transactions = [current, previous];
+
+    expect(store.pendingTransactions).toEqual([current]);
+    // The entry itself stays in the list.
+    expect(store.transactions).toContainEqual(previous);
+  });
+
   // ── updateTransaction ──
 
   it("should call updateTransactionHistoryEntry and reload", async () => {

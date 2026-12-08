@@ -117,7 +117,7 @@ describe("balance reads stay reactive", () => {
     mockStorage.getAllAccounts.mockResolvedValue([ACCOUNT]);
     mockStorage.getActiveAccount.mockResolvedValue(ACCOUNT);
     mockStorage.getActiveBlockChain.mockResolvedValue({
-      chainId: "0x301825",
+      chainId: "0x301826",
       chainName: "v3 Private",
       defaultRpcUrl: "http://rpc.invalid",
     });

@@ -101,9 +101,9 @@ export class TransactionMayStillBeProcessingError extends Error {
 }
 
 // The Ledger path has no signTransaction result to read a hash from, so it
-// derives one itself with sha3Raw, the same function signTransaction uses
-// internally. sha3Raw falls back to hashing a string's UTF-8 bytes for
-// anything that is not strict hex (@theqrl/web3-utils' sha3), so a
+// derives one itself with keccak512, the hash signTransaction uses internally
+// (64 bytes). keccak512 falls back to hashing a string's UTF-8 bytes for
+// anything that is not strict hex (@theqrl/web3-utils' hash input), so a
 // malformed raw transaction would otherwise be hashed as if it were text,
 // producing a hash for a "transaction" that was never signed. isHexStrict
 // guards that: a raw transaction that fails it is treated as a signing
@@ -112,7 +112,7 @@ const hashRawTransaction = (rawTransaction: string): string => {
   if (!isHexStrict(rawTransaction)) {
     throw new Error("The signed transaction is not valid hex");
   }
-  return utils.sha3Raw(rawTransaction);
+  return utils.keccak512(rawTransaction);
 };
 
 type TransactionQuantity = string | number | bigint;

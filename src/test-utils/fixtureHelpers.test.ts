@@ -421,7 +421,7 @@ describe("fixture storage boundaries", () => {
     expect(pendingRequest({ DAPPS_REQUEST_DATA: null })).toBeUndefined();
     const request = {
       method: "qrl_sendTransaction",
-      params: [{ chainId: "0x301825" }],
+      params: [{ chainId: "0x301826" }],
       requestId: "request",
       extra: "keep",
     };

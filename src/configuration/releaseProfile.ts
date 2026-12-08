@@ -1,13 +1,31 @@
 import { isRecord } from "@/utilities/storageGuards";
 
-export const V3_CHAIN_ID = "0x301825";
+/**
+ * The QRL 2.0 test network the wallet talks to: chain 3151910, live since
+ * 8 Dec 2026, with 64-byte (Keccak-512) block and transaction hashes.
+ */
+export const V3_CHAIN_ID = "0x301826";
 export const V3_GENESIS_HASH =
-  "0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4";
-export const V3_RPC_URL = "https://qrlwallet.com/api/qrl-rpc/testnet";
-export const V3_STORAGE_PREFIX = `v3:${V3_CHAIN_ID}:${V3_GENESIS_HASH}:`;
-/** The QNS registry on the v3 testnet, the same one qrlwallet.com resolves .qrl names with. */
+  "0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10";
+export const V3_RPC_URL = "https://qrlwallet.com/api/qrl-rpc/testnet512";
+/**
+ * The previous test network (chain 3151909, 32-byte hashes). Builds up to
+ * 1.4.7 used it. Kept only so stored chain lists can be moved on read.
+ */
+export const LEGACY_V3_CHAIN_ID = "0x301825";
+/**
+ * Fixed name of the storage area every v3 build keeps its wallet in. It was
+ * built from the first v3 network's chain id and genesis hash and stays that
+ * exact string, so accounts, keystores, contacts and settings saved by
+ * earlier builds open unchanged on the current network. Records that belong
+ * to one chain (tokens, NFT collections, transaction values) carry their
+ * chain id inside the area.
+ */
+export const V3_STORAGE_PREFIX =
+  "v3:0x301825:0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4:";
+/** The QNS registry on the test network, the same one qrlwallet.com resolves .qrl names with. */
 export const V3_QNS_REGISTRY =
-  "Qcfc5f3242cE7d413F308D4181fd45D441d535298d78fd2d26833c2650408f636B46590dc10D23221480eFac958705Ba6C266eEB16B5aeafA64202715Adc84424";
+  "Q71D5194EaaBF33e753b9F5ae7375C9c77F063Ed0CB2908De65D0ba00354da0bf40403Eb0247A536760625Ca6AB9bBB58B875A72c8DCdB67FEDA2266580D05405";
 
 /** The block explorer for the v3 testnet. */
 export const V3_EXPLORER = "https://shorscan.com";
@@ -65,7 +83,7 @@ export const MAINNET: NetworkPin = {
 };
 
 const CHAIN_ID_FORMAT = /^0x[1-9a-f][0-9a-f]*$/;
-const GENESIS_HASH_FORMAT = /^0x[0-9a-f]{64}$/;
+const GENESIS_HASH_FORMAT = /^0x[0-9a-f]{128}$/;
 
 /**
  * Throws when a mainnet pin is malformed or reuses the testnet identity.
@@ -79,7 +97,7 @@ export const validateMainnetPin = (pin: NetworkPin): void => {
   }
   if (!GENESIS_HASH_FORMAT.test(pin.genesisHash)) {
     throw new Error(
-      "The mainnet genesis hash must be 32 lower-case hex bytes.",
+      "The mainnet genesis hash must be 64 lower-case hex bytes.",
     );
   }
   if (pin.chainId === V3_CHAIN_ID || pin.genesisHash === V3_GENESIS_HASH) {
@@ -98,7 +116,7 @@ type IdentityMessages = { unavailable: string; mismatch: string };
 
 const V3_MESSAGES: IdentityMessages = {
   unavailable: "The v3 network is unavailable.",
-  mismatch: "The RPC does not match the pinned v3 Private network.",
+  mismatch: "The RPC does not match the pinned Testnet v3 network.",
 };
 
 const MAINNET_MESSAGES: IdentityMessages = {
