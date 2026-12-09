@@ -21,7 +21,7 @@
 
 ### Changed
 
-- Move to the QRL 2.0 test network with 64-byte (Keccak-512) block and transaction hashes: chain 3151910, shown as "Testnet v3". Accounts, keystores, contacts and settings carry over, a stored entry of the previous network becomes the new one (a network a dApp added for chain 3151910 gives way to it), and dApps connected on the previous network ask to connect again.
+- Move to the QRL 2.0 test network with 64-byte (Keccak-512) block and transaction hashes: chain 3151910, shown as "Testnet v3". Accounts, keystores, contacts and settings carry over, a stored entry of the previous network becomes the new one (a network a dApp added for chain 3151910 gives way to it), and a site connected on the previous network keeps its connection on the new one.
 - Contract calls, token and NFT checks, QNS names and QuantaSwap escrow calls use the Keccak-512 selectors of the new network, and the QuantaSwap escrow on the new network is recognized.
 - `@theqrl/web3` 6.0.0, the library set the web wallet uses on the new network.
 - Use shorscan.com for explorer links, history, token and NFT discovery and the price fallback; a stored built-in testnet entry follows.
