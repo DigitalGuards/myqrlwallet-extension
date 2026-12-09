@@ -156,6 +156,8 @@ const mockedStoreValues: StoreType = {
     addToResponseData: () => {},
     setCanProceed: () => {},
     setOnPermissionCallBack: () => {},
+    clearOnPermissionCallBack: () => {},
+    onPermissionCallBackBinding: null,
     setApprovalProcessingStatus: () => Promise.resolve(),
     onPermission: () => Promise.resolve(),
     reportPendingTransactionHash: () => Promise.resolve(),
