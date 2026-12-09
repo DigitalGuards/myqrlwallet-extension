@@ -679,24 +679,23 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
     );
   });
 
-  it("refuses a handler registered for a different request", async () => {
+  it("ignores a click whose handler belongs to a different request", async () => {
     // A late registration from the screen being replaced: the handler signs
-    // request-a while request-b is on screen.
+    // request-a while request-b is pending. Request-b was never shown to the
+    // user, so it is neither approved nor declined for them.
     const store = buildStore("request-b", "qrl_signMessage");
     const signPrevious = vi.fn(() => Promise.resolve());
     store.setOnPermissionCallBack(signPrevious, "request-a");
 
     await store.onPermission(true);
+    await store.onPermission(false);
 
     expect(signPrevious).not.toHaveBeenCalled();
-    expect(sentResponse()).toMatchObject({
-      requestId: "request-b",
-      hasApproved: false,
-      response: {},
-    });
+    expect(sentMessages()).toEqual([]);
+    expect(store.approvalProcessingStatus.hasCompleted).toBe(false);
   });
 
-  it("refuses a handler registered without a request id", async () => {
+  it("ignores a click whose handler was registered without a request id", async () => {
     const store = buildStore("request-a");
     const effect = vi.fn(() => Promise.resolve());
     store.setOnPermissionCallBack(effect, undefined);
@@ -704,24 +703,43 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
     await store.onPermission(true);
 
     expect(effect).not.toHaveBeenCalled();
-    expect(sentResponse()).toMatchObject({
-      requestId: "request-a",
-      hasApproved: false,
-    });
+    expect(sentMessages()).toEqual([]);
+    expect(store.approvalProcessingStatus.hasCompleted).toBe(false);
   });
 
-  it("tells the worker the click was declined when the handler is refused", async () => {
-    const store = buildStore("request-b");
-    store.setOnPermissionCallBack(() => Promise.resolve(), "request-a");
+  it("sees a replacement from the storage event before the read finishes", async () => {
+    // Request-a's approval is still running when the worker writes
+    // request-b. The store reads request-b asynchronously, so when a's
+    // approval finishes the store may still show a; the popup that is about
+    // to show b must not be closed.
+    vi.spyOn(StorageUtil, "getDAppsRequestData").mockReturnValue(
+      new Promise<DAppRequestType | undefined>(() => undefined),
+    );
+    const store = buildStore("request-a");
+    store.setOnPermissionCallBack(() => {
+      const listener =
+        mockedBrowser.storage.onChanged.addListener.mock.calls.at(0)?.[0];
+      listener?.(
+        {
+          [profileStorageKey("DAPPS")]: {
+            oldValue: {},
+            newValue: {
+              DAPPS_REQUEST_DATA: {
+                requestId: "request-b",
+                method: "qrl_sendTransaction",
+              },
+            },
+          },
+        },
+        "session",
+      );
+      return Promise.resolve();
+    }, "request-a");
 
     await store.onPermission(true);
 
-    expect(
-      sentMessages().find(
-        (message) =>
-          message.action === EXTENSION_MESSAGES.DAPP_REQUEST_IN_PROGRESS,
-      ),
-    ).toMatchObject({ requestId: "request-b", hasApproved: false });
+    expect(store.dAppRequestData).toMatchObject({ requestId: "request-a" });
+    expect(store.approvalProcessingStatus.hasCompleted).toBe(false);
   });
 
   it("drops the handler when the pending request changes", () => {

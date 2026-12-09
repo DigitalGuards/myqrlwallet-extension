@@ -30,9 +30,22 @@ type CurrentTabData = {
   connectedBlockchains: BlockchainDataType[];
 };
 
-/** Whether a session-storage DAPPS value holds a pending request. */
-const hasStoredRequest = (value: unknown): boolean =>
-  isRecord(value) && !!value.DAPPS_REQUEST_DATA;
+/**
+ * The pending request a session-storage DAPPS value holds, if any, with the
+ * id it carries (undefined for a request written without one).
+ */
+const storedRequestOf = (
+  value: unknown,
+): { requestId: string | undefined } | undefined => {
+  if (!isRecord(value) || !value.DAPPS_REQUEST_DATA) return undefined;
+  const request = value.DAPPS_REQUEST_DATA;
+  return {
+    requestId:
+      isRecord(request) && typeof request.requestId === "string"
+        ? request.requestId
+        : undefined,
+  };
+};
 
 const originFromTabUrl = (url?: string): string => toRequestOrigin(url) ?? "";
 
@@ -58,6 +71,10 @@ class DAppRequestStore {
   // registered it saw it. `null` means no screen has registered one since
   // the pending request last changed (account selection never does).
   onPermissionCallBackBinding: { requestId: string | undefined } | null = null;
+  // The id of the last request written to the slot, taken from the storage
+  // event itself. dAppRequestData follows only after an async read, so an
+  // approval finishing in that gap would otherwise not see its replacement.
+  private lastWrittenRequestId: string | undefined;
   approvalProcessingStatus = {
     isProcessing: false,
     hasApproved: false,
@@ -120,8 +137,13 @@ class DAppRequestStore {
           // Removing the request that was just answered is cleanup, so the
           // approval popup must still learn that it is done. Only a new
           // request in the slot starts over.
+          const nextValue: unknown = changes[dAppsKey].newValue;
+          const nextRequest = storedRequestOf(nextValue);
+          if (nextRequest !== undefined) {
+            this.lastWrittenRequestId = nextRequest.requestId;
+          }
           const keepCompleted =
-            !hasStoredRequest(changes[dAppsKey].newValue) &&
+            nextRequest === undefined &&
             this.approvalProcessingStatus.hasCompleted;
           this.responseData = {};
           this.canProceed = false;
@@ -280,21 +302,24 @@ class DAppRequestStore {
     // Run only a handler registered for the request on screen. A mismatch
     // means the request changed after the handler was installed, and
     // approving would run an action the user is not looking at, such as
-    // signing the previous request's transaction. Fail closed: the request
-    // on screen is answered as declined and nothing is signed. No handler
-    // at all keeps the old path (account selection answers from
-    // responseData, and an empty approval is still refused below).
+    // signing the previous request's transaction. Fail closed and answer
+    // nothing: the click was not made on the request now pending, so that
+    // request is neither approved nor declined on the user's behalf and its
+    // screen stays open. No handler at all keeps the old path (account
+    // selection answers from responseData, and an empty approval is still
+    // refused below).
     const binding = this.onPermissionCallBackBinding;
     const handlerMatchesRequest =
       binding === null ||
       (binding.requestId !== undefined && binding.requestId === requestId);
-    if (hasApproved && !handlerMatchesRequest) {
+    if (!handlerMatchesRequest) {
       console.warn(
-        "QrlWeb3Wallet: refusing to run an approval handler registered for a different request",
+        "QrlWeb3Wallet: ignoring a click for a different request than the one pending",
         { registeredFor: binding.requestId, currentRequest: requestId },
       );
+      return;
     }
-    const effectiveApproval = hasApproved && handlerMatchesRequest;
+    const effectiveApproval = hasApproved;
     // Bound to this run for as long as it lasts, whatever the screen goes
     // on to show.
     const record: ResponseRecorder = (data) => {
@@ -328,12 +353,7 @@ class DAppRequestStore {
         return;
       }
 
-      if (handlerMatchesRequest) {
-        await this.onPermissionCallBack(hasApproved, record);
-      } else {
-        // Nothing from the screen goes to a request it was not built for.
-        this.inFlightResponseData.set(bucketKey, {});
-      }
+      await this.onPermissionCallBack(hasApproved, record);
       // An approval that produced nothing is a failure, and the dApp is
       // told so. The screens register their signing callback from an
       // effect while Approve is enabled from another, so a screen whose
@@ -376,8 +396,10 @@ class DAppRequestStore {
       // has already removed it from storage. Only a different request in
       // its place stops this, so the replacement's popup stays open.
       const replacedByAnotherRequest =
-        this.dAppRequestData !== undefined &&
-        this.dAppRequestData.requestId !== requestId;
+        (this.dAppRequestData !== undefined &&
+          this.dAppRequestData.requestId !== requestId) ||
+        (this.lastWrittenRequestId !== undefined &&
+          this.lastWrittenRequestId !== requestId);
       if (!replacedByAnotherRequest) {
         this.setApprovalProcessingStatus({
           isProcessing: false,
