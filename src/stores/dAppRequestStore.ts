@@ -30,6 +30,10 @@ type CurrentTabData = {
   connectedBlockchains: BlockchainDataType[];
 };
 
+/** Whether a session-storage DAPPS value holds a pending request. */
+const hasStoredRequest = (value: unknown): boolean =>
+  isRecord(value) && !!value.DAPPS_REQUEST_DATA;
+
 const originFromTabUrl = (url?: string): string => toRequestOrigin(url) ?? "";
 
 class DAppRequestStore {
@@ -50,6 +54,10 @@ class DAppRequestStore {
     hasApproved: boolean,
     record: ResponseRecorder,
   ) => Promise<void> = () => Promise.resolve();
+  // Which request the registered handler belongs to, as the screen that
+  // registered it saw it. `null` means no screen has registered one since
+  // the pending request last changed (account selection never does).
+  onPermissionCallBackBinding: { requestId: string | undefined } | null = null;
   approvalProcessingStatus = {
     isProcessing: false,
     hasApproved: false,
@@ -64,6 +72,7 @@ class DAppRequestStore {
       addToResponseData: action.bound,
       setCanProceed: action.bound,
       setOnPermissionCallBack: action.bound,
+      clearOnPermissionCallBack: action.bound,
       onPermission: action.bound,
       reportPendingTransactionHash: action.bound,
       approvalProcessingStatus: observable.struct,
@@ -106,14 +115,21 @@ class DAppRequestStore {
     // previous request.
     try {
       browser.storage.onChanged.addListener((changes, areaName) => {
-        if (areaName === "session" && profileStorageKey("DAPPS") in changes) {
+        const dAppsKey = profileStorageKey("DAPPS");
+        if (areaName === "session" && dAppsKey in changes) {
+          // Removing the request that was just answered is cleanup, so the
+          // approval popup must still learn that it is done. Only a new
+          // request in the slot starts over.
+          const keepCompleted =
+            !hasStoredRequest(changes[dAppsKey].newValue) &&
+            this.approvalProcessingStatus.hasCompleted;
           this.responseData = {};
           this.canProceed = false;
-          this.onPermissionCallBack = () => Promise.resolve();
+          this.clearOnPermissionCallBack();
           this.approvalProcessingStatus = {
             isProcessing: false,
             hasApproved: false,
-            hasCompleted: false,
+            hasCompleted: keepCompleted,
           };
           this.readDAppRequestData().catch((error: unknown) => {
             console.warn(
@@ -216,10 +232,25 @@ class DAppRequestStore {
     this.canProceed = decision;
   }
 
+  /**
+   * Install the handler Approve runs, bound to the request id the calling
+   * screen captured. A registration can land after the pending request has
+   * changed (a late effect, a click on a screen being replaced), so the id
+   * comes from the caller and never from whatever is on screen at the time.
+   * `onPermission` refuses to approve when the two differ, and when the id
+   * is missing.
+   */
   setOnPermissionCallBack(
     callBack: (hasApproved: boolean, record: ResponseRecorder) => Promise<void>,
+    requestId: string | undefined,
   ) {
     this.onPermissionCallBack = callBack;
+    this.onPermissionCallBackBinding = { requestId };
+  }
+
+  clearOnPermissionCallBack() {
+    this.onPermissionCallBack = () => Promise.resolve();
+    this.onPermissionCallBackBinding = null;
   }
 
   setApprovalProcessingStatus(status: {
@@ -246,6 +277,24 @@ class DAppRequestStore {
     const requestId = this.dAppRequestData?.requestId;
     const method = this.dAppRequestData?.method ?? "";
     const bucketKey = requestId ?? "";
+    // Run only a handler registered for the request on screen. A mismatch
+    // means the request changed after the handler was installed, and
+    // approving would run an action the user is not looking at, such as
+    // signing the previous request's transaction. Fail closed: the request
+    // on screen is answered as declined and nothing is signed. No handler
+    // at all keeps the old path (account selection answers from
+    // responseData, and an empty approval is still refused below).
+    const binding = this.onPermissionCallBackBinding;
+    const handlerMatchesRequest =
+      binding === null ||
+      (binding.requestId !== undefined && binding.requestId === requestId);
+    if (hasApproved && !handlerMatchesRequest) {
+      console.warn(
+        "QrlWeb3Wallet: refusing to run an approval handler registered for a different request",
+        { registeredFor: binding.requestId, currentRequest: requestId },
+      );
+    }
+    const effectiveApproval = hasApproved && handlerMatchesRequest;
     // Bound to this run for as long as it lasts, whatever the screen goes
     // on to show.
     const record: ResponseRecorder = (data) => {
@@ -255,7 +304,7 @@ class DAppRequestStore {
     try {
       this.setApprovalProcessingStatus({
         isProcessing: true,
-        hasApproved,
+        hasApproved: effectiveApproval,
       }).catch((error: unknown) => {
         console.warn("QrlWeb3Wallet: Failed to update approval status", error);
       });
@@ -266,7 +315,7 @@ class DAppRequestStore {
       // down (so it cannot answer 4001 while a broadcast is on the wire)
       // and stops this surface signing for a request the worker has
       // already given up on.
-      if (!(await this.confirmRequestIsLive(requestId, hasApproved))) {
+      if (!(await this.confirmRequestIsLive(requestId, effectiveApproval))) {
         // The worker has already answered or abandoned this one, so the
         // entry on screen is stale. Clearing it takes the surface back to
         // the wallet. Leaving it up would show a prompt whose buttons can
@@ -279,7 +328,12 @@ class DAppRequestStore {
         return;
       }
 
-      await this.onPermissionCallBack(hasApproved, record);
+      if (handlerMatchesRequest) {
+        await this.onPermissionCallBack(hasApproved, record);
+      } else {
+        // Nothing from the screen goes to a request it was not built for.
+        this.inFlightResponseData.set(bucketKey, {});
+      }
       // An approval that produced nothing is a failure, and the dApp is
       // told so. The screens register their signing callback from an
       // effect while Approve is enabled from another, so a screen whose
@@ -288,13 +342,13 @@ class DAppRequestStore {
       // into a success carrying no signature and no hash. Every surface
       // that legitimately answers without one of its own (account
       // selection) has already filled the bucket from responseData above.
-      if (hasApproved && !this.hasRecordedResponse(bucketKey)) {
+      if (effectiveApproval && !this.hasRecordedResponse(bucketKey)) {
         record({ error: approvalProducedNothingProviderError() });
       }
       const response: DAppResponseType = {
         method,
         action: EXTENSION_MESSAGES.DAPP_RESPONSE,
-        hasApproved,
+        hasApproved: effectiveApproval,
         requestId,
         response: this.inFlightResponseData.get(bucketKey),
       };
@@ -318,12 +372,23 @@ class DAppRequestStore {
       }
     } finally {
       this.inFlightResponseData.delete(bucketKey);
-      this.setApprovalProcessingStatus({
-        isProcessing: false,
-        hasCompleted: true,
-      }).catch((error: unknown) => {
-        console.warn("QrlWeb3Wallet: Failed to update approval status", error);
-      });
+      // Tell the approval screen this request is done, even when cleanup
+      // has already removed it from storage. Only a different request in
+      // its place stops this, so the replacement's popup stays open.
+      const replacedByAnotherRequest =
+        this.dAppRequestData !== undefined &&
+        this.dAppRequestData.requestId !== requestId;
+      if (!replacedByAnotherRequest) {
+        this.setApprovalProcessingStatus({
+          isProcessing: false,
+          hasCompleted: true,
+        }).catch((error: unknown) => {
+          console.warn(
+            "QrlWeb3Wallet: Failed to update approval status",
+            error,
+          );
+        });
+      }
     }
   }
 

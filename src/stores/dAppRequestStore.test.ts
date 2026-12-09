@@ -52,7 +52,7 @@ describe("DAppRequestStore permission refresh", () => {
     ).mockResolvedValue();
     const staleCallback = vi.fn().mockResolvedValue(undefined);
     const store = new DAppRequestStore();
-    store.setOnPermissionCallBack(staleCallback);
+    store.setOnPermissionCallBack(staleCallback, "request-stale");
     store.setCanProceed(true);
     store.addToResponseData({ accounts: ["QStale"] });
     const listener =
@@ -351,7 +351,7 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
     store.setOnPermissionCallBack(() => {
       swapInAnotherRequest(store);
       return Promise.resolve();
-    });
+    }, store.dAppRequestData?.requestId);
 
     await store.onPermission(true);
 
@@ -368,7 +368,7 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
       swapInAnotherRequest(store);
       record({ transactionHash: "0xabc" });
       return Promise.resolve();
-    });
+    }, store.dAppRequestData?.requestId);
 
     await store.onPermission(true);
 
@@ -389,7 +389,7 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
       // Written after the second approval has come and gone, through the
       // recorder bound to this run.
       record({ transactionHash: "0xfirst" });
-    });
+    }, store.dAppRequestData?.requestId);
     const first = store.onPermission(true);
     await vi.waitFor(() => {
       expect(releaseFirst).toBeTypeOf("function");
@@ -405,7 +405,7 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
     store.setOnPermissionCallBack((_hasApproved, record) => {
       record({ signature: "0xsecond" });
       return Promise.resolve();
-    });
+    }, "request-b");
     await store.onPermission(true);
     releaseFirst?.();
     await first;
@@ -425,7 +425,7 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
     const store = buildStore("request-a");
     store.setOnPermissionCallBack(async () => {
       await store.reportPendingTransactionHash("0xdeadbeef");
-    });
+    }, store.dAppRequestData?.requestId);
 
     await store.onPermission(true);
 
@@ -438,7 +438,10 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
 
   it("tells the worker which way the user answered (L-2)", async () => {
     const store = buildStore("request-a");
-    store.setOnPermissionCallBack(() => Promise.resolve());
+    store.setOnPermissionCallBack(
+      () => Promise.resolve(),
+      store.dAppRequestData?.requestId,
+    );
 
     await store.onPermission(false);
 
@@ -455,7 +458,7 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
     store.setOnPermissionCallBack(() => {
       seenBeforeCallback.push(...sentMessages());
       return Promise.resolve();
-    });
+    }, store.dAppRequestData?.requestId);
 
     await store.onPermission(true);
 
@@ -486,7 +489,7 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
       acknowledgeInProgress(ack);
       const callBack = vi.fn().mockResolvedValue(undefined);
       const store = buildStore("request-a");
-      store.setOnPermissionCallBack(callBack);
+      store.setOnPermissionCallBack(callBack, store.dAppRequestData?.requestId);
 
       await store.onPermission(true);
 
@@ -504,7 +507,7 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
     );
     const callBack = vi.fn().mockResolvedValue(undefined);
     const store = buildStore("request-a");
-    store.setOnPermissionCallBack(callBack);
+    store.setOnPermissionCallBack(callBack, store.dAppRequestData?.requestId);
 
     await store.onPermission(true);
 
@@ -516,7 +519,10 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
       .spyOn(StorageUtil, "clearDAppsRequestDataForRequestId")
       .mockResolvedValue(undefined);
     const store = buildStore("request-a");
-    store.setOnPermissionCallBack(() => Promise.resolve());
+    store.setOnPermissionCallBack(
+      () => Promise.resolve(),
+      store.dAppRequestData?.requestId,
+    );
 
     await store.onPermission(true);
 
@@ -539,7 +545,10 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
       return Promise.reject(new Error("Receiving end does not exist"));
     });
     const store = buildStore("request-a");
-    store.setOnPermissionCallBack(() => Promise.resolve());
+    store.setOnPermissionCallBack(
+      () => Promise.resolve(),
+      store.dAppRequestData?.requestId,
+    );
 
     await store.onPermission(true);
 
@@ -548,8 +557,9 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
 
   it("still finishes when the callback throws (M1)", async () => {
     const store = buildStore("request-a");
-    store.setOnPermissionCallBack(() =>
-      Promise.reject(new Error("signing failed")),
+    store.setOnPermissionCallBack(
+      () => Promise.reject(new Error("signing failed")),
+      store.dAppRequestData?.requestId,
     );
 
     await store.onPermission(true);
@@ -566,7 +576,10 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
     // was never registered used to leave the bucket empty, and the
     // middleware turned the resulting truthy {} into a success carrying no
     // signature.
-    store.setOnPermissionCallBack(() => Promise.resolve());
+    store.setOnPermissionCallBack(
+      () => Promise.resolve(),
+      store.dAppRequestData?.requestId,
+    );
 
     await store.onPermission(true);
 
@@ -583,7 +596,7 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
     store.setOnPermissionCallBack((_hasApproved, record) => {
       record({ signature: "0xsigned" });
       return Promise.resolve();
-    });
+    }, store.dAppRequestData?.requestId);
 
     await store.onPermission(true);
 
@@ -593,7 +606,10 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
   it("leaves an account approval that answered from responseData alone", async () => {
     const store = buildStore("request-a", "qrl_requestAccounts");
     store.addToResponseData({ accounts: ["QChosen"] });
-    store.setOnPermissionCallBack(() => Promise.resolve());
+    store.setOnPermissionCallBack(
+      () => Promise.resolve(),
+      store.dAppRequestData?.requestId,
+    );
 
     await store.onPermission(true);
 
@@ -602,7 +618,10 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
 
   it("adds nothing to a rejection", async () => {
     const store = buildStore("request-a", "personal_sign");
-    store.setOnPermissionCallBack(() => Promise.resolve());
+    store.setOnPermissionCallBack(
+      () => Promise.resolve(),
+      store.dAppRequestData?.requestId,
+    );
 
     await store.onPermission(false);
 
@@ -614,7 +633,7 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
     store.setOnPermissionCallBack((_approved, record) => {
       record({ nonce: 12n, transactionHash: "0xhash" });
       return Promise.resolve();
-    });
+    }, store.dAppRequestData?.requestId);
     await store.onPermission(true);
     expect(sentResponse()?.response).toEqual({
       nonce: "0xc",
@@ -631,7 +650,7 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
     store.setOnPermissionCallBack((_approved, record) => {
       record({ toJSON: () => null });
       return Promise.resolve();
-    });
+    }, store.dAppRequestData?.requestId);
     await store.onPermission(true);
     expect(sentResponse()).toBeUndefined();
     expect(clear).toHaveBeenCalledWith("request-a");
@@ -658,6 +677,125 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
       "QrlWeb3Wallet: Failed to update approval status",
       failure,
     );
+  });
+
+  it("refuses a handler registered for a different request", async () => {
+    // A late registration from the screen being replaced: the handler signs
+    // request-a while request-b is on screen.
+    const store = buildStore("request-b", "qrl_signMessage");
+    const signPrevious = vi.fn(() => Promise.resolve());
+    store.setOnPermissionCallBack(signPrevious, "request-a");
+
+    await store.onPermission(true);
+
+    expect(signPrevious).not.toHaveBeenCalled();
+    expect(sentResponse()).toMatchObject({
+      requestId: "request-b",
+      hasApproved: false,
+      response: {},
+    });
+  });
+
+  it("refuses a handler registered without a request id", async () => {
+    const store = buildStore("request-a");
+    const effect = vi.fn(() => Promise.resolve());
+    store.setOnPermissionCallBack(effect, undefined);
+
+    await store.onPermission(true);
+
+    expect(effect).not.toHaveBeenCalled();
+    expect(sentResponse()).toMatchObject({
+      requestId: "request-a",
+      hasApproved: false,
+    });
+  });
+
+  it("tells the worker the click was declined when the handler is refused", async () => {
+    const store = buildStore("request-b");
+    store.setOnPermissionCallBack(() => Promise.resolve(), "request-a");
+
+    await store.onPermission(true);
+
+    expect(
+      sentMessages().find(
+        (message) =>
+          message.action === EXTENSION_MESSAGES.DAPP_REQUEST_IN_PROGRESS,
+      ),
+    ).toMatchObject({ requestId: "request-b", hasApproved: false });
+  });
+
+  it("drops the handler when the pending request changes", () => {
+    const store = buildStore("request-a");
+    store.setOnPermissionCallBack(() => Promise.resolve(), "request-a");
+
+    swapInAnotherRequest(store);
+
+    expect(store.onPermissionCallBackBinding).toBeNull();
+  });
+
+  it("keeps the popup's done signal when the answered request is cleared", async () => {
+    const store = buildStore("request-a");
+    store.setOnPermissionCallBack(() => Promise.resolve(), "request-a");
+    await store.onPermission(true);
+    expect(store.approvalProcessingStatus.hasCompleted).toBe(true);
+
+    // The worker removes the answered request from the slot.
+    const listener =
+      mockedBrowser.storage.onChanged.addListener.mock.calls.at(0)?.[0];
+    listener?.(
+      { [profileStorageKey("DAPPS")]: { oldValue: {}, newValue: {} } },
+      "session",
+    );
+
+    expect(store.approvalProcessingStatus.hasCompleted).toBe(true);
+  });
+
+  it("starts over when a new request takes the slot", async () => {
+    const store = buildStore("request-a");
+    store.setOnPermissionCallBack(() => Promise.resolve(), "request-a");
+    await store.onPermission(true);
+
+    const listener =
+      mockedBrowser.storage.onChanged.addListener.mock.calls.at(0)?.[0];
+    listener?.(
+      {
+        [profileStorageKey("DAPPS")]: {
+          oldValue: {},
+          newValue: {
+            DAPPS_REQUEST_DATA: { requestId: "request-b", method: "x" },
+          },
+        },
+      },
+      "session",
+    );
+
+    expect(store.approvalProcessingStatus.hasCompleted).toBe(false);
+  });
+
+  it("marks the request done after cleanup has already removed it", async () => {
+    const store = buildStore("request-a");
+    store.setOnPermissionCallBack(() => {
+      store.dAppRequestData = undefined;
+      return Promise.resolve();
+    }, "request-a");
+
+    await store.onPermission(true);
+
+    expect(store.approvalProcessingStatus.hasCompleted).toBe(true);
+  });
+
+  it("does not close the screen of a request that replaced this one", async () => {
+    // Request A is still broadcasting when B takes the slot; A finishing
+    // must not close the popup B is now showing.
+    const store = buildStore("request-a");
+    store.setOnPermissionCallBack(() => {
+      swapInAnotherRequest(store);
+      return Promise.resolve();
+    }, "request-a");
+
+    await store.onPermission(true);
+
+    expect(store.approvalProcessingStatus.hasCompleted).toBe(false);
   });
 
   it("applies status synchronously and retains its resolved Promise result", async () => {

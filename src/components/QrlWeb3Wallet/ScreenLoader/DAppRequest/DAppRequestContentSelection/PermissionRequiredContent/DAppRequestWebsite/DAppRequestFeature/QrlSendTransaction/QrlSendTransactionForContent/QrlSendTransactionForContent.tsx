@@ -271,7 +271,10 @@ const QrlSendTransactionForContent = observer(
           }
         }
       };
-      dAppRequestStore.setOnPermissionCallBack(onPermissionCallBack);
+      dAppRequestStore.setOnPermissionCallBack(
+        onPermissionCallBack,
+        dAppRequestData?.requestId,
+      );
     }, [transactionType, dAppRequestData]);
 
     // What this request is expected to cost and the worst it could cost
