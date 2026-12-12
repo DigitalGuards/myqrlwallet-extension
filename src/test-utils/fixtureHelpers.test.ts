@@ -421,14 +421,17 @@ describe("fixture storage boundaries", () => {
     expect(pendingRequest({ DAPPS_REQUEST_DATA: null })).toBeUndefined();
     const request = {
       method: "qrl_sendTransaction",
-      params: [{ chainId: "0x301826" }],
+      params: [{ chainId: "0x7e7e" }],
       requestId: "request",
       extra: "keep",
     };
     expect(pendingRequest({ DAPPS_REQUEST_DATA: request })).toBe(request);
     for (const data of [
       { method: 1 },
-      ...[null, "params", 1, true].map((params) => ({ method: "send", params })),
+      ...[null, "params", 1, true].map((params) => ({
+        method: "send",
+        params,
+      })),
       { method: "send", requestId: 1 },
     ]) {
       expect(() => pendingRequest({ DAPPS_REQUEST_DATA: data })).toThrow();

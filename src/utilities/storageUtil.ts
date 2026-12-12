@@ -1,6 +1,6 @@
 import {
-  LEGACY_V3_CHAIN_ID,
   LEGACY_V3_EXPLORERS,
+  RETIRED_V3_CHAIN_IDS,
   V3_CHAIN_ID,
   V3_EXPLORER,
   V3_QNS_REGISTRY,
@@ -223,16 +223,18 @@ const sanitizeQrnsRegistry = (
   return withoutRegistry;
 };
 
-// Builds up to 1.4.7 stored the built-in entry of the previous test network
-// (chain 3151909, retired), in the network list and in the chain grants of
-// every connected site. On read it becomes the built-in entry of the current
-// network, so the network list, the active chain and every site see the new
-// chain. When a later build already saved the built-in entry of the current
-// chain, the old entry is dropped, so the chain is never listed twice. A
-// custom record of the current chain id (a dApp could add chain 3151910 to
-// 1.4.7, before it was built in) gives way to the built-in entry, which
-// carries the wallet's own RPC, explorer and QNS registry. A custom chain
-// with the old chain id is the user's record and stays.
+// Earlier builds stored the built-in entry of a test network that is now
+// retired (RETIRED_V3_CHAIN_IDS: chain 3151909 up to 1.4.7, chain 3151910 in
+// 1.4.8), in the network list and in the chain grants of every connected
+// site. On read it becomes the built-in entry of the current network, so the
+// network list, the active chain and every site see the new chain. When a
+// later build already saved the built-in entry of the current chain, the old
+// entry is dropped, so the chain is never listed twice, and so are further
+// retired built-in entries after the first. A custom record of the current
+// chain id (a dApp could add the current chain to an earlier build, before
+// it was built in) gives way to the built-in entry, which carries the
+// wallet's own RPC, explorer and QNS registry. A custom chain with a retired
+// chain id is the user's record and stays.
 const moveRetiredTestnet = (
   storedChains: StoredBlockchain[],
 ): StoredBlockchain[] => {
@@ -241,13 +243,15 @@ const moveRetiredTestnet = (
   );
   const isBuiltin = (chain: StoredBlockchain, chainId: string) =>
     !chain.isCustomChain && chain.chainId.toLowerCase() === chainId;
+  const isRetiredBuiltin = (chain: StoredBlockchain) =>
+    RETIRED_V3_CHAIN_IDS.some((retiredId) => isBuiltin(chain, retiredId));
   const movesPreviousTestnet =
     currentTestnet !== undefined &&
-    storedChains.some((chain) => isBuiltin(chain, LEGACY_V3_CHAIN_ID)) &&
+    storedChains.some(isRetiredBuiltin) &&
     !storedChains.some((chain) => isBuiltin(chain, V3_CHAIN_ID));
   let currentTestnetPlaced = !movesPreviousTestnet;
   return storedChains.flatMap((chain): StoredBlockchain[] => {
-    if (isBuiltin(chain, LEGACY_V3_CHAIN_ID)) {
+    if (isRetiredBuiltin(chain)) {
       if (currentTestnetPlaced || currentTestnet === undefined) return [];
       currentTestnetPlaced = true;
       return [{ ...currentTestnet }];
@@ -263,17 +267,31 @@ const moveRetiredTestnet = (
   });
 };
 
-// The built-in entry of the previous test network, as 1.4.7 stored it.
-const isRetiredTestnetEntry = (chain: unknown): boolean =>
+// The built-in entry of a retired test network, as an earlier build stored
+// it. With `retiredIds` only the entries of those networks count.
+const isRetiredTestnetEntry = (
+  chain: unknown,
+  retiredIds: readonly string[] = RETIRED_V3_CHAIN_IDS,
+): boolean =>
   isStoredBlockchain(chain) &&
   !chain.isCustomChain &&
-  matchesStoredChain(chain.chainId, LEGACY_V3_CHAIN_ID);
+  retiredIds.some((retiredId) => matchesStoredChain(chain.chainId, retiredId));
 
-// The qrl_chains caveat of a site connected on 1.4.7 names the previous
-// chain id. It names the current testnet in its place (once), as the site's
-// grants do after moveRetiredTestnet, so wallet_getPermissions agrees with
-// the chains the site may use.
-const moveRetiredTestnetCaveat = (permissions: unknown): unknown => {
+// The retired test networks whose built-in entry a site's grants hold.
+const retiredTestnetsIn = (chains: readonly unknown[]): string[] =>
+  RETIRED_V3_CHAIN_IDS.filter((retiredId) =>
+    chains.some((chain) => isRetiredTestnetEntry(chain, [retiredId])),
+  );
+
+// The qrl_chains caveat of a site connected on an earlier build names the
+// chain id of a retired network (`retiredIds`, the networks whose built-in
+// entry the site holds). It names the current testnet in its place (once),
+// as the site's grants do after moveRetiredTestnet, so wallet_getPermissions
+// agrees with the chains the site may use.
+const moveRetiredTestnetCaveat = (
+  permissions: unknown,
+  retiredIds: readonly string[],
+): unknown => {
   if (!Array.isArray(permissions)) return permissions;
   return permissions.map((permission: unknown) => {
     if (!isRecord(permission) || !Array.isArray(permission.caveats))
@@ -289,7 +307,9 @@ const moveRetiredTestnetCaveat = (permissions: unknown): unknown => {
           return caveat;
         const value: string[] = [];
         for (const chainId of caveat.value) {
-          const moved = matchesStoredChain(chainId, LEGACY_V3_CHAIN_ID)
+          const moved = retiredIds.some((retiredId) =>
+            matchesStoredChain(chainId, retiredId),
+          )
             ? V3_CHAIN_ID
             : chainId;
           if (!value.some((kept) => matchesStoredChain(kept, moved)))
@@ -644,7 +664,7 @@ const StorageUtil = {
       ALL_BLOCKCHAINS_IDENTIFIER,
       QRL_BLOCKCHAINS,
     ).filter(isStoredBlockchain);
-    // The previous test network's built-in entry becomes the current one.
+    // A retired test network's built-in entry becomes the current one.
     const chains = moveRetiredTestnet(storedChainsList);
     // Read-time migrations. Stored lists persisted before 0.4.10 still carry
     // the cleartext builtin-testnet RPC: rewrite only that exact default on
@@ -1199,10 +1219,10 @@ const StorageUtil = {
       .map(toCanonicalQrlAddress);
     if (accounts.length === 0) return undefined;
 
-    // A site connected on 1.4.7 holds a grant for the previous test
-    // network's built-in entry. It becomes a grant for the current testnet;
-    // without it the site reads as connected while every request for chain
-    // 3151910 is refused.
+    // A site connected on an earlier build (1.4.7 or 1.4.8) holds a grant
+    // for a retired test network's built-in entry. It becomes a grant for
+    // the current testnet; without it the site reads as connected while
+    // every request for the current chain is refused.
     const storedChains = (
       Array.isArray(storedData.blockchains) ? storedData.blockchains : []
     ).filter(isStoredBlockchain);
@@ -1212,9 +1232,11 @@ const StorageUtil = {
     const storedPermissions = normalizeStoredPermissions(
       storedData.permissions,
     );
-    const permissions = storedChains.some(isRetiredTestnetEntry)
-      ? moveRetiredTestnetCaveat(storedPermissions)
-      : storedPermissions;
+    const retiredIds = retiredTestnetsIn(storedChains);
+    const permissions =
+      retiredIds.length > 0
+        ? moveRetiredTestnetCaveat(storedPermissions, retiredIds)
+        : storedPermissions;
     return { ...storedData, accounts, blockchains, permissions };
   },
 
@@ -1261,9 +1283,9 @@ const StorageUtil = {
       DAPPS_IDENTIFIER,
       ALL_DAPPS_IDENTIFIER,
     );
-    // A grant 1.4.7 stored for the previous test network reads as one for
-    // the current testnet (getDAppsConnectedAccountsData), so removing the
-    // current testnet removes that grant and its caveat id too.
+    // A grant an earlier build stored for a retired test network reads as
+    // one for the current testnet (getDAppsConnectedAccountsData), so
+    // removing the current testnet removes that grant and its caveat id too.
     const removesCurrentTestnet = matchesStoredChain(chainId, V3_CHAIN_ID);
     let changed = false;
     for (const [origin, data] of Object.entries(allDApps)) {
@@ -1272,15 +1294,17 @@ const StorageUtil = {
         (origin !== urlOrigin && data.urlOrigin !== urlOrigin)
       )
         continue;
-      const removesRetired =
-        removesCurrentTestnet &&
-        Array.isArray(data.blockchains) &&
-        data.blockchains.some(isRetiredTestnetEntry);
+      const retiredIds =
+        removesCurrentTestnet && Array.isArray(data.blockchains)
+          ? retiredTestnetsIn(data.blockchains)
+          : [];
       if (Array.isArray(data.blockchains)) {
         const remaining: unknown[] = data.blockchains.filter(
           (value: unknown) =>
             !matchesStoredChain(getStoredValue(value, "chainId"), chainId) &&
-            !(removesRetired && isRetiredTestnetEntry(value)),
+            !(
+              retiredIds.length > 0 && isRetiredTestnetEntry(value, retiredIds)
+            ),
         );
         if (remaining.length !== data.blockchains.length) {
           data.blockchains = remaining;
@@ -1293,7 +1317,9 @@ const StorageUtil = {
           "restrictNetworkSwitching",
           (value) =>
             matchesStoredChain(value, chainId) ||
-            (removesRetired && matchesStoredChain(value, LEGACY_V3_CHAIN_ID)),
+            retiredIds.some((retiredId) =>
+              matchesStoredChain(value, retiredId),
+            ),
         )
       )
         changed = true;

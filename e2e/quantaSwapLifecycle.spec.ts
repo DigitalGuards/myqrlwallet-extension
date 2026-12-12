@@ -85,12 +85,12 @@ const rpcResult = (method: string): unknown => {
   switch (method) {
     case "qrl_getBlockByNumber":
       return {
-        hash: "0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10",
+        hash: "0x880e3f8219e3973925460db9301c8a7c5a749ba112bf53d2cf147753d9a95aab5b9daea6da1e87e9d55ec622db2e98bf71b6728e1b8a65585d7a59b93785b1e7",
       };
     case "qrl_chainId":
-      return "0x301826";
+      return "0x7e7e";
     case "net_version":
-      return "3151910";
+      return "32382";
     case "net_listening":
       return true;
     case "qrl_getBalance":
@@ -261,10 +261,10 @@ test("QuantaSwap connect, lowercase PQ message sign, disconnect, and reconnect",
         },
       "v3:0x301825:0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4:BLOCKCHAINS":
         {
-          ACTIVE_BLOCKCHAIN: "0x301826",
+          ACTIVE_BLOCKCHAIN: "0x7e7e",
           ALL_BLOCKCHAINS: [
             {
-              chainId: "0x301826",
+              chainId: "0x7e7e",
               chainName: "QRL E2E Testnet",
               rpcUrls: [`${fixture.origin}/rpc`],
               blockExplorerUrls: ["https://example.invalid"],
@@ -357,14 +357,14 @@ test("QuantaSwap connect, lowercase PQ message sign, disconnect, and reconnect",
     await waitForProvider(dAppPage);
     await expect
       .poll(() => dAppPage.evaluate(readProviderProperty, "chainId"))
-      .toBe("0x301826");
+      .toBe("0x7e7e");
     expect(fixture.rpcMethods).toContain("qrl_chainId");
     await beginRequest(dAppPage, "qrl_walletCapabilities");
     await expect(requestResult(dAppPage)).resolves.toEqual({
       addressScheme: "qip55-64",
-      chainId: "0x301826",
+      chainId: "0x7e7e",
       genesisHash:
-        "0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10",
+        "0x880e3f8219e3973925460db9301c8a7c5a749ba112bf53d2cf147753d9a95aab5b9daea6da1e87e9d55ec622db2e98bf71b6728e1b8a65585d7a59b93785b1e7",
     });
     expect(
       await dAppPage.evaluate(readProviderProperty, "selectedAddress"),
@@ -501,7 +501,7 @@ test("QuantaSwap connect, lowercase PQ message sign, disconnect, and reconnect",
       {
         from: CHECKSUM_ACCOUNT,
         to: CHECKSUM_ACCOUNT,
-        chainId: "0x301826",
+        chainId: "0x7e7e",
         value: "0x0",
         gas: "0x5208",
         data: "0x01",
@@ -513,7 +513,7 @@ test("QuantaSwap connect, lowercase PQ message sign, disconnect, and reconnect",
     const transaction = readApprovalTransaction(
       (await readPendingRequest(extensionPage, DAPPS_KEY))?.params,
     );
-    expect(transaction?.chainId).toBe("0x301826");
+    expect(transaction?.chainId).toBe("0x7e7e");
     await extensionPage
       .getByRole("button", { name: "No", exact: true })
       .click();
