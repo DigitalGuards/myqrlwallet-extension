@@ -37,8 +37,19 @@ vi.mock("webextension-polyfill", () => {
   };
 });
 
+// The real LockManager pulls in the @theqrl/web3 crypto graph; the
+// authorization precheck only needs an unlocked wallet.
+vi.mock("@/scripts/lockManager/lockManager", () => ({
+  __esModule: true,
+  default: {
+    isLocked: () => Promise.resolve({ isLocked: false, hasPasswordSet: true }),
+  },
+}));
+
 import StorageUtil from "@/utilities/storageUtil";
 import { ACCOUNT } from "@/utilities/__mocks__/storageFixtures";
+import { RESTRICTED_METHODS } from "@/scripts/constants/requestConstants";
+import { checkAccountAndChainHaveBeenAuthorized } from "@/scripts/utils/restrictedMethodsMiddlewareUtils";
 import {
   DEFAULT_BLOCKCHAIN,
   QRL_BLOCKCHAINS,
@@ -282,16 +293,24 @@ describe.each([NETWORK_3151909, NETWORK_3151910])(
         );
       });
 
-      it("leaves a custom grant with the previous chain id as it is", async () => {
-        storeSite([customChain(LEGACY_V3_CHAIN_ID)], [LEGACY_V3_CHAIN_ID]);
+      // A custom grant of chain 3151910 is a record a dApp added to 1.4.7,
+      // which 1.4.8 authorized as its built-in network; it moves (see "a
+      // chain 3151910 record a dApp added to 1.4.7" below).
+      it.runIf(network === NETWORK_3151909)(
+        "leaves a custom grant with the previous chain id as it is",
+        async () => {
+          storeSite([customChain(LEGACY_V3_CHAIN_ID)], [LEGACY_V3_CHAIN_ID]);
 
-        const site = await StorageUtil.getDAppsConnectedAccountsData(ORIGIN);
+          const site = await StorageUtil.getDAppsConnectedAccountsData(ORIGIN);
 
-        expect(chainIds(site?.blockchains ?? [])).toEqual([LEGACY_V3_CHAIN_ID]);
-        expect(site?.permissions).toEqual(
-          withChainCaveat([LEGACY_V3_CHAIN_ID]),
-        );
-      });
+          expect(chainIds(site?.blockchains ?? [])).toEqual([
+            LEGACY_V3_CHAIN_ID,
+          ]);
+          expect(site?.permissions).toEqual(
+            withChainCaveat([LEGACY_V3_CHAIN_ID]),
+          );
+        },
+      );
 
       it("removes a carried-over grant with the current testnet", async () => {
         storeSite(
@@ -434,6 +453,63 @@ describe("storage that holds both retired test networks", () => {
 
       expect(chainIds(site?.blockchains ?? [])).toEqual(["0x1"]);
       expect(site?.permissions).toEqual(withChainCaveat(["0x1"]));
+    });
+
+    it("keeps a site connected only on that record connected on the current testnet", async () => {
+      // As 1.4.7 left it: the dApp added chain 3151910 and the site was
+      // connected on that record alone. 1.4.8 authorized it by chain id as
+      // its built-in network.
+      localStore[BLOCKCHAINS_KEY] = structuredClone({
+        ALL_BLOCKCHAINS: [retiredBuiltin(NETWORK_3151909), added()],
+        ACTIVE_BLOCKCHAIN: NETWORK_3151910.chainId,
+      });
+      storeSite([added()], [NETWORK_3151910.chainId]);
+
+      const site = await StorageUtil.getDAppsConnectedAccountsData(ORIGIN);
+
+      expect(chainIds(site?.blockchains ?? [])).toEqual([V3_CHAIN_ID]);
+      expect(site?.blockchains[0]).toMatchObject({
+        defaultRpcUrl: V3_RPC_URL,
+        isCustomChain: false,
+      });
+      expect(site?.permissions).toEqual(withChainCaveat([V3_CHAIN_ID]));
+
+      const authorization = await checkAccountAndChainHaveBeenAuthorized({
+        method: RESTRICTED_METHODS.QRL_SEND_TRANSACTION,
+        params: [{ from: ACCOUNT, chainId: V3_CHAIN_ID }],
+        senderData: { url: `${ORIGIN}/page` },
+      });
+      expect(authorization).toMatchObject({
+        canProceed: true,
+        authorizedChainId: V3_CHAIN_ID,
+      });
+
+      await StorageUtil.removeDAppChain(ORIGIN, V3_CHAIN_ID);
+      const removed = await StorageUtil.getDAppsConnectedAccountsData(ORIGIN);
+
+      expect(removed?.blockchains).toEqual([]);
+      expect(removed?.permissions).toEqual(withChainCaveat([]));
+      // The stored record itself is gone, along with its caveat id.
+      expect(localStore[`${V3_STORAGE_PREFIX}DAPPS`]).toMatchObject({
+        ALL_DAPPS: {
+          [ORIGIN]: {
+            blockchains: [],
+            permissions: [{ caveats: [{ value: [] }] }],
+          },
+        },
+      });
+    });
+
+    it("reads as one grant for the current testnet next to its built-in entry", async () => {
+      storeSite(
+        [currentTestnet(), added()],
+        [V3_CHAIN_ID, NETWORK_3151910.chainId],
+      );
+
+      const site = await StorageUtil.getDAppsConnectedAccountsData(ORIGIN);
+
+      expect(chainIds(site?.blockchains ?? [])).toEqual([V3_CHAIN_ID]);
+      expect(site?.permissions).toEqual(withChainCaveat([V3_CHAIN_ID]));
     });
   });
 });

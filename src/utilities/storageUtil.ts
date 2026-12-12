@@ -236,10 +236,15 @@ const sanitizeQrnsRegistry = (
 // wallet's own RPC, explorer and QNS registry. So does a custom record of a
 // retired chain id that a later build read as its own current chain (a dApp
 // could add chain 3151910 to 1.4.7, and 1.4.8 showed the built-in entry in
-// its place): see supersededTestnetIds. Any other custom chain with a retired
-// chain id is the user's record and stays.
+// its place): see supersededTestnetIds. In a site's grants
+// (`movesRetiredCustom`), a custom record of a retired chain id after the
+// oldest moves like a built-in entry even on its own: a site 1.4.7 connected
+// only on a dApp-added chain 3151910 was authorized by 1.4.8 on its built-in
+// network, by chain id. Any other custom chain with a retired chain id is the
+// user's record and stays.
 const moveRetiredTestnet = (
   storedChains: StoredBlockchain[],
+  movesRetiredCustom = false,
 ): StoredBlockchain[] => {
   const currentTestnet = QRL_BLOCKCHAINS.find(
     (chain) => chain.chainId === V3_CHAIN_ID,
@@ -248,9 +253,14 @@ const moveRetiredTestnet = (
     !chain.isCustomChain && chain.chainId.toLowerCase() === chainId;
   const isRetiredBuiltin = (chain: StoredBlockchain) =>
     RETIRED_V3_CHAIN_IDS.some((retiredId) => isBuiltin(chain, retiredId));
+  const isMoved = (chain: StoredBlockchain) =>
+    isRetiredBuiltin(chain) ||
+    (movesRetiredCustom &&
+      chain.isCustomChain &&
+      isLaterRetiredId(chain.chainId));
   const movesPreviousTestnet =
     currentTestnet !== undefined &&
-    storedChains.some(isRetiredBuiltin) &&
+    storedChains.some(isMoved) &&
     !storedChains.some((chain) => isBuiltin(chain, V3_CHAIN_ID));
   // The chain ids a custom record gives way under: the current one while
   // the list is moved, and every retired id newer than the oldest retired
@@ -261,7 +271,7 @@ const moveRetiredTestnet = (
   ];
   let currentTestnetPlaced = !movesPreviousTestnet;
   return storedChains.flatMap((chain): StoredBlockchain[] => {
-    if (isRetiredBuiltin(chain)) {
+    if (isMoved(chain)) {
       if (currentTestnetPlaced || currentTestnet === undefined) return [];
       currentTestnetPlaced = true;
       return [{ ...currentTestnet }];
@@ -283,14 +293,32 @@ const isRetiredTestnetEntry = (
   !chain.isCustomChain &&
   retiredIds.some((retiredId) => matchesStoredChain(chain.chainId, retiredId));
 
+// A retired chain id after the oldest one (chain 3151910): a build up to
+// 1.4.7 could store a custom record of it, and 1.4.8 had it built in.
+const isLaterRetiredId = (chainId: string): boolean =>
+  RETIRED_V3_CHAIN_IDS.indexOf(chainId.toLowerCase()) > 0;
+
 // The retired chain ids a stored list (the network list or a site's grants)
 // moves to the current testnet: from the oldest retired network whose
 // built-in entry the list holds, that id and every later retired id. Each
 // later id was the current chain of a build that read this list, so a grant
 // or caveat id it names meant the network the built-in entry stands for.
-const supersededTestnetIds = (chains: readonly unknown[]): string[] => {
+// With `countsCustom` (a site's grants), a custom record of a later retired
+// id counts as well, as moveRetiredTestnet moves it there.
+const supersededTestnetIds = (
+  chains: readonly unknown[],
+  countsCustom = false,
+): string[] => {
   const oldest = RETIRED_V3_CHAIN_IDS.findIndex((retiredId) =>
-    chains.some((chain) => isRetiredTestnetEntry(chain, [retiredId])),
+    chains.some(
+      (chain) =>
+        isRetiredTestnetEntry(chain, [retiredId]) ||
+        (countsCustom &&
+          isLaterRetiredId(retiredId) &&
+          isStoredBlockchain(chain) &&
+          chain.isCustomChain &&
+          matchesStoredChain(chain.chainId, retiredId)),
+    ),
   );
   return oldest === -1 ? [] : RETIRED_V3_CHAIN_IDS.slice(oldest);
 };
@@ -1238,13 +1266,13 @@ const StorageUtil = {
     const storedChains = (
       Array.isArray(storedData.blockchains) ? storedData.blockchains : []
     ).filter(isStoredBlockchain);
-    const blockchains = moveRetiredTestnet(storedChains).map((chain) =>
+    const blockchains = moveRetiredTestnet(storedChains, true).map((chain) =>
       sanitizeQrnsRegistry(chain, false),
     );
     const storedPermissions = normalizeStoredPermissions(
       storedData.permissions,
     );
-    const retiredIds = supersededTestnetIds(storedChains);
+    const retiredIds = supersededTestnetIds(storedChains, true);
     const permissions =
       retiredIds.length > 0
         ? moveRetiredTestnetCaveat(storedPermissions, retiredIds)
@@ -1308,7 +1336,7 @@ const StorageUtil = {
         continue;
       const retiredIds =
         removesCurrentTestnet && Array.isArray(data.blockchains)
-          ? supersededTestnetIds(data.blockchains)
+          ? supersededTestnetIds(data.blockchains, true)
           : [];
       if (Array.isArray(data.blockchains)) {
         const remaining: unknown[] = data.blockchains.filter(
@@ -1321,7 +1349,7 @@ const StorageUtil = {
               isStoredBlockchain(value) &&
               value.isCustomChain &&
               retiredIds
-                .slice(1)
+                .filter(isLaterRetiredId)
                 .some((retiredId) =>
                   matchesStoredChain(value.chainId, retiredId),
                 )
