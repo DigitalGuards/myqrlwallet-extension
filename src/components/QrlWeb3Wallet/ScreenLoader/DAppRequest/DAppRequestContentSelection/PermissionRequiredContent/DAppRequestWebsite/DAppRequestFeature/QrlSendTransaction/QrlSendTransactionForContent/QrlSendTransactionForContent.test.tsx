@@ -214,7 +214,7 @@ describe("QrlSendTransactionForContent", () => {
     );
 
   const zndTransferRequest = {
-    chainId: "0x301826",
+    chainId: "0x7e7e",
     from: SENDER_ADDRESS,
     to: RECIPIENT_ADDRESS,
     value: "0x30",
@@ -223,7 +223,7 @@ describe("QrlSendTransactionForContent", () => {
   };
 
   const contractDeploymentRequest = {
-    chainId: "0x301826",
+    chainId: "0x7e7e",
     data: "0x608060405234",
     from: SENDER_ADDRESS,
     gas: "0x1cbb3",
@@ -232,7 +232,7 @@ describe("QrlSendTransactionForContent", () => {
   };
 
   const contractInteractionRequest = {
-    chainId: "0x301826",
+    chainId: "0x7e7e",
     from: SENDER_ADDRESS,
     to: CONTRACT_ADDRESS,
     data: "0x608060405234",
@@ -280,7 +280,7 @@ describe("QrlSendTransactionForContent", () => {
       dAppRequestStore: {
         dAppRequestData: {
           params: [overrides.requestParams || zndTransferRequest],
-          authorizedChainId: "0x301826",
+          authorizedChainId: "0x7e7e",
         },
         setOnPermissionCallBack: (cb) => {
           // The store hands every permission callback a recorder bound to
@@ -349,7 +349,7 @@ describe("QrlSendTransactionForContent", () => {
       const authorized = {
         canProceed: true,
         proceedError: undefined,
-        authorizedChainId: "0x301826",
+        authorizedChainId: "0x7e7e",
       };
       authorization
         .mockResolvedValueOnce(authorized)
@@ -382,7 +382,7 @@ describe("QrlSendTransactionForContent", () => {
       );
       await act(async () => invokePermissionCallback(true));
       expect(signTransaction).toHaveBeenCalledWith(
-        objectContaining({ chainId: "0x301826" }),
+        objectContaining({ chainId: "0x7e7e" }),
         "0xhexseed",
       );
       expect(sendRawTransaction).not.toHaveBeenCalled();
@@ -1788,7 +1788,7 @@ describe("QrlSendTransactionForContent", () => {
         store.dAppRequestStore.dAppRequestData = {
           method: "qrl_sendTransaction",
           params,
-          authorizedChainId: "0x301826",
+          authorizedChainId: "0x7e7e",
         };
         renderComponent(store, {
           transactionType: SEND_TRANSACTION_TYPES.QRL_TRANSFER,
@@ -1816,7 +1816,7 @@ describe("QrlSendTransactionForContent", () => {
         store.dAppRequestStore.dAppRequestData = {
           method: "qrl_sendTransaction",
           params: { 0: { ...zndTransferRequest, value } },
-          authorizedChainId: "0x301826",
+          authorizedChainId: "0x7e7e",
         };
         renderComponent(store, {
           transactionType: SEND_TRANSACTION_TYPES.QRL_TRANSFER,
@@ -2014,7 +2014,7 @@ describe("QrlSendTransactionForContent", () => {
         vi.mocked(revalidateAuthorizedDAppRequest).mockResolvedValue({
           canProceed: true,
           proceedError: undefined,
-          authorizedChainId: "0x301826",
+          authorizedChainId: "0x7e7e",
         });
       });
 
@@ -2165,7 +2165,7 @@ describe("QrlSendTransactionForContent", () => {
         "authorizes, formats, signs and records $label",
         async ({ requestParams, expectedAmount }) => {
           const instance = new Web3().qrl;
-          instance.defaultNetworkId = 3151910;
+          instance.defaultNetworkId = 32382;
           const account = instance.accounts.seedToAccount(EXTENDED_SEED);
           const signer = vi.spyOn(instance.accounts, "signTransaction");
           const send = vi
@@ -2176,8 +2176,8 @@ describe("QrlSendTransactionForContent", () => {
                 return Promise.resolve("0x186a0");
               if (method === "qrl_getTransactionCount")
                 return Promise.resolve("0x0");
-              if (method === "qrl_chainId") return Promise.resolve("0x301826");
-              if (method === "net_version") return Promise.resolve("3151910");
+              if (method === "qrl_chainId") return Promise.resolve("0x7e7e");
+              if (method === "net_version") return Promise.resolve("32382");
               if (
                 method === "qrl_sendRawTransaction" &&
                 Array.isArray(params) &&
@@ -2205,7 +2205,7 @@ describe("QrlSendTransactionForContent", () => {
               dAppRequestData: {
                 method: "qrl_sendTransaction",
                 params: [request],
-                authorizedChainId: "0x301826",
+                authorizedChainId: "0x7e7e",
                 requestData: {
                   senderData: { url: "https://dapp.example" },
                 },
@@ -2327,8 +2327,8 @@ describe("QrlSendTransactionForContent", () => {
       ): Promise<Record<string, unknown>> => {
         const sent: unknown[] = [];
         const answers: Record<string, unknown> = {
-          qrl_chainId: "0x301826",
-          net_version: "3151910",
+          qrl_chainId: "0x7e7e",
+          net_version: "32382",
           qrl_getTransactionCount: "0x1",
           qrl_estimateGas: "0x186a0",
           qrl_maxPriorityFeePerGas: "0x3b9aca00",
@@ -2388,7 +2388,7 @@ describe("QrlSendTransactionForContent", () => {
         canProceed = true,
       ) => {
         const instance = new Web3().qrl;
-        instance.defaultNetworkId = 3151910;
+        instance.defaultNetworkId = 32382;
         const signer = vi.spyOn(instance.accounts, "signTransaction");
         const send = vi
           .spyOn(instance.requestManager, "send")
@@ -2397,8 +2397,8 @@ describe("QrlSendTransactionForContent", () => {
             if (method === "qrl_estimateGas") return Promise.resolve("0x186a0");
             if (method === "qrl_getTransactionCount")
               return Promise.resolve("0x7");
-            if (method === "qrl_chainId") return Promise.resolve("0x301826");
-            if (method === "net_version") return Promise.resolve("3151910");
+            if (method === "qrl_chainId") return Promise.resolve("0x7e7e");
+            if (method === "net_version") return Promise.resolve("32382");
             if (
               method === "qrl_sendRawTransaction" &&
               Array.isArray(params) &&
@@ -2418,7 +2418,7 @@ describe("QrlSendTransactionForContent", () => {
             dAppRequestData: {
               method: "qrl_sendTransaction",
               params: [stored],
-              authorizedChainId: "0x301826",
+              authorizedChainId: "0x7e7e",
               requestData: {
                 senderData: { url: "https://dapp.example" },
               },
@@ -2821,7 +2821,7 @@ describe("QrlSendTransactionForContent fee disclosure", () => {
         dAppRequestData: {
           params: [
             {
-              chainId: "0x301826",
+              chainId: "0x7e7e",
               from: SENDER_ADDRESS,
               to: CONTRACT_ADDRESS,
               data: "0x60806040",
@@ -3062,7 +3062,7 @@ describe("QrlSendTransactionForContent fee pinning", () => {
       dAppRequestStore: {
         dAppRequestData: {
           params: [requestParams],
-          authorizedChainId: "0x301826",
+          authorizedChainId: "0x7e7e",
         },
         setOnPermissionCallBack: (callback) => {
           approve = () => callback(true, addToResponseData);
@@ -3088,7 +3088,7 @@ describe("QrlSendTransactionForContent fee pinning", () => {
 
   // 42,000, so the maximum fee never coincides with the 21,000 estimate.
   const transferRequest = {
-    chainId: "0x301826",
+    chainId: "0x7e7e",
     from: SENDER_ADDRESS,
     to: RECIPIENT_ADDRESS,
     value: "0x30",
@@ -3097,7 +3097,7 @@ describe("QrlSendTransactionForContent fee pinning", () => {
   };
 
   const interactionRequest = {
-    chainId: "0x301826",
+    chainId: "0x7e7e",
     from: SENDER_ADDRESS,
     to: CONTRACT_ADDRESS,
     data: "0x608060405234",
@@ -3201,7 +3201,7 @@ describe("QrlSendTransactionForContent fee pinning", () => {
       dAppRequestStore: {
         dAppRequestData: {
           params: [transferRequest],
-          authorizedChainId: "0x301826",
+          authorizedChainId: "0x7e7e",
         },
         setOnPermissionCallBack: (callback) => {
           approve = () => callback(true, addToResponseData);
@@ -3283,7 +3283,7 @@ describe("QrlSendTransactionForContent deployment bytecode", () => {
             dAppRequestData: {
               params: [
                 {
-                  chainId: "0x301826",
+                  chainId: "0x7e7e",
                   from: SENDER_ADDRESS,
                   data: approveCalldata,
                   gas: "0x1cbb3",

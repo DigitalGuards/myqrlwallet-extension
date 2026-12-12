@@ -689,7 +689,7 @@ describe("createProviderChannelBridge", () => {
       expect(bridge.markConnectionReady()).toBe(1);
       expect(extension.writes).toEqual([request]);
 
-      const response = { id: 0, result: "0x301826" };
+      const response = { id: 0, result: "0x7e7e" };
       extension.emitInbound(Object.assign([], response));
       extension.emitInbound(response);
       await vi.waitFor(() => {

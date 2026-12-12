@@ -380,7 +380,7 @@ describe("TransactionHistoryItem", () => {
     renderComponent(
       makeSampleEntry({
         to: "QcAC6eAf38fce69AbEDbfF7788024e8dA08645f605a05A0097863eFd5b30bE4D3455672e9Fc34741A7A69A64a99Aa2ef426850e8f1A47037ecBB9789B0235552d",
-        chainId: "0x301826",
+        chainId: "0x7e7e",
         amount: 0,
         status: false,
         pendingStatus: "failed",

@@ -148,9 +148,9 @@ const rpcResult = (method: string): unknown => {
     case "qrl_blockNumber":
       return "0x1";
     case "qrl_chainId":
-      return "0x301826";
+      return "0x7e7e";
     case "net_version":
-      return "3151910";
+      return "32382";
     case "net_listening":
       return true;
     default:
@@ -222,10 +222,10 @@ test("every public method on the announced provider is callable", async () => {
         autoLockMinutes: 30,
       },
       [`${PROFILE_PREFIX}BLOCKCHAINS`]: {
-        ACTIVE_BLOCKCHAIN: "0x301826",
+        ACTIVE_BLOCKCHAIN: "0x7e7e",
         ALL_BLOCKCHAINS: [
           {
-            chainId: "0x301826",
+            chainId: "0x7e7e",
             chainName: "QRL E2E Testnet",
             rpcUrls: [`${fixture.origin}/rpc`],
             blockExplorerUrls: ["https://example.invalid"],
@@ -293,7 +293,7 @@ test("every public method on the announced provider is callable", async () => {
     // when a dApp would ask.
     await expect
       .poll(() => dAppPage.evaluate(readProviderProperty, "chainId"))
-      .toBe("0x301826");
+      .toBe("0x7e7e");
     const whenReady = await dAppPage.evaluate(() => {
       const provider: unknown = Reflect.get(window, "qrlProvider");
       const isProvider = (
@@ -326,7 +326,7 @@ test("every public method on the announced provider is callable", async () => {
       }
     });
 
-    expect(whenReady).toEqual({ isConnected: true, chainId: "0x301826" });
+    expect(whenReady).toEqual({ isConnected: true, chainId: "0x7e7e" });
   } finally {
     await context.close();
     await fixture.close();

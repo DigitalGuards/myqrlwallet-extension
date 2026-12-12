@@ -33,7 +33,7 @@ const TEST_ONLY_HEX_SEED =
 const CHECKSUM_ACCOUNT =
   "Q6aFB7dFC849bC16E439033DfEE7B296484619Db8fc7e3b7c20a1b1688B128259338aFfd79b7cdda8F28509607bc26eB67a4799Ae457Ec82b57A6a57dea04C194";
 const GENESIS =
-  "0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10";
+  "0x880e3f8219e3973925460db9301c8a7c5a749ba112bf53d2cf147753d9a95aab5b9daea6da1e87e9d55ec622db2e98bf71b6728e1b8a65585d7a59b93785b1e7";
 // The wallet's storage area keeps the name it had on the previous test
 // network (chain 3151909), so builds up to 1.4.7 and later builds share it.
 const PROFILE =
@@ -62,9 +62,9 @@ const rpcResult = (method: string): unknown => {
     case "qrl_getBlockByNumber":
       return { hash: GENESIS, baseFeePerGas: "0x3b9aca00" };
     case "qrl_chainId":
-      return "0x301826";
+      return "0x7e7e";
     case "net_version":
-      return "3151910";
+      return "32382";
     case "net_listening":
       return true;
     case "qrl_getBalance":
@@ -156,10 +156,10 @@ test("puts a decoded token approval in words on the approval screen", async () =
         autoLockMinutes: 30,
       },
       [`${PROFILE}:BLOCKCHAINS`]: {
-        ACTIVE_BLOCKCHAIN: "0x301826",
+        ACTIVE_BLOCKCHAIN: "0x7e7e",
         ALL_BLOCKCHAINS: [
           {
-            chainId: "0x301826",
+            chainId: "0x7e7e",
             chainName: "QRL E2E Testnet",
             rpcUrls: [`${fixture.origin}/rpc`],
             blockExplorerUrls: ["https://example.invalid"],
@@ -218,7 +218,7 @@ test("puts a decoded token approval in words on the approval screen", async () =
       [`${PROFILE}:TOKENS`]: {
         ALL_TOKENS: {
           [CHECKSUM_ACCOUNT]: {
-            "0x301826": {
+            "0x7e7e": {
               tokens: [
                 {
                   address: TOKEN_CONTRACT,
@@ -234,7 +234,7 @@ test("puts a decoded token approval in words on the approval screen", async () =
       [`${PROFILE}:NFT_COLLECTIONS`]: {
         ALL_NFT_COLLECTIONS: {
           [CHECKSUM_ACCOUNT]: {
-            "0x301826": {
+            "0x7e7e": {
               collections: [
                 {
                   address: COLLECTION_CONTRACT,
@@ -290,7 +290,7 @@ test("puts a decoded token approval in words on the approval screen", async () =
           {
             from: CHECKSUM_ACCOUNT,
             to,
-            chainId: "0x301826",
+            chainId: "0x7e7e",
             value: "0x0",
             gas: "0x7a120",
             ...(callDataAs === "input"
@@ -447,7 +447,7 @@ test("puts a decoded token approval in words on the approval screen", async () =
         {
           from: CHECKSUM_ACCOUNT,
           to: TOKEN_CONTRACT,
-          chainId: "0x301826",
+          chainId: "0x7e7e",
           value: "0x1",
           gas: "0x5208",
           type: "0x0",

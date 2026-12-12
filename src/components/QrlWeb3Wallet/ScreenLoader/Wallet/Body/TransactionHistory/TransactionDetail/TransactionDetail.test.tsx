@@ -54,7 +54,7 @@ const sampleTransaction: TransactionHistoryEntry = {
   effectiveGasPrice: "1000000000",
   status: true,
   timestamp: 1700000000000,
-  chainId: "0x301826",
+  chainId: "0x7e7e",
 };
 
 const pendingTransaction: TransactionHistoryEntry = {

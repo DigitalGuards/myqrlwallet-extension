@@ -2,12 +2,9 @@ import { describe, expect, it } from "vitest";
 import { getExplorerApiBase } from "./assetDiscoveryConfig";
 
 describe("explorer API lookup", () => {
-  it.each(["0x301826", "0X301826"])(
-    "resolves the known chain %s",
-    (chainId) => {
-      expect(getExplorerApiBase(chainId)).toBe("https://shorscan.com");
-    },
-  );
+  it.each(["0x7e7e", "0X7E7E"])("resolves the known chain %s", (chainId) => {
+    expect(getExplorerApiBase(chainId)).toBe("https://shorscan.com");
+  });
 
   it.each([
     undefined,
