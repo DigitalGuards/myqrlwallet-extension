@@ -382,4 +382,58 @@ describe("storage that holds both retired test networks", () => {
     expect(chainIds(site?.blockchains ?? [])).toEqual(["0x1"]);
     expect(site?.permissions).toEqual(withChainCaveat(["0x1"]));
   });
+
+  describe("a chain 3151910 record a dApp added to 1.4.7", () => {
+    // 1.4.7 had chain 3151909 built in; a dApp could add chain 3151910 as a
+    // custom chain. 1.4.8 showed its own built-in entry in that record's
+    // place on read but did not write the list back, so the record can still
+    // be stored next to the 1.4.7 built-in entry.
+    const added = () => customChain(NETWORK_3151910.chainId);
+
+    it("gives way in the network list, and a stored active 3151910 resolves to the current testnet", async () => {
+      localStore[BLOCKCHAINS_KEY] = structuredClone({
+        ALL_BLOCKCHAINS: [
+          retiredBuiltin(NETWORK_3151909),
+          added(),
+          customChain("0x1"),
+        ],
+        ACTIVE_BLOCKCHAIN: NETWORK_3151910.chainId,
+      });
+
+      const chains = await StorageUtil.getAllBlockChains();
+      const active = await StorageUtil.getActiveBlockChain();
+
+      expect(chainIds(chains)).toEqual([V3_CHAIN_ID, "0x1"]);
+      expect(active).toMatchObject({
+        chainId: V3_CHAIN_ID,
+        defaultRpcUrl: V3_RPC_URL,
+        isCustomChain: false,
+      });
+    });
+
+    it("gives way in a site's grants, and the site's caveat names the current testnet once", async () => {
+      storeSite(
+        [retiredBuiltin(NETWORK_3151909), added(), customChain("0x1")],
+        [NETWORK_3151909.chainId, NETWORK_3151910.chainId, "0x1"],
+      );
+
+      const site = await StorageUtil.getDAppsConnectedAccountsData(ORIGIN);
+
+      expect(chainIds(site?.blockchains ?? [])).toEqual([V3_CHAIN_ID, "0x1"]);
+      expect(site?.permissions).toEqual(withChainCaveat([V3_CHAIN_ID, "0x1"]));
+    });
+
+    it("is removed with the current testnet", async () => {
+      storeSite(
+        [retiredBuiltin(NETWORK_3151909), added(), customChain("0x1")],
+        [NETWORK_3151909.chainId, NETWORK_3151910.chainId, "0x1"],
+      );
+
+      await StorageUtil.removeDAppChain(ORIGIN, V3_CHAIN_ID);
+      const site = await StorageUtil.getDAppsConnectedAccountsData(ORIGIN);
+
+      expect(chainIds(site?.blockchains ?? [])).toEqual(["0x1"]);
+      expect(site?.permissions).toEqual(withChainCaveat(["0x1"]));
+    });
+  });
 });
