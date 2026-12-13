@@ -41,5 +41,11 @@ describe("ActiveAccountDisplay", () => {
         ),
       ),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Copy address" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Show full address" }),
+    ).toHaveAttribute("href", "/receive");
   });
 });
