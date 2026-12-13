@@ -319,6 +319,10 @@ class DAppRequestStore {
       );
       return;
     }
+    // Captured before the first await: the round trip to the worker below
+    // can let another request take the slot and register its own handler,
+    // and calling that one would run its action under this request's id.
+    const callBack = this.onPermissionCallBack;
     const effectiveApproval = hasApproved;
     // Bound to this run for as long as it lasts, whatever the screen goes
     // on to show.
@@ -353,7 +357,7 @@ class DAppRequestStore {
         return;
       }
 
-      await this.onPermissionCallBack(hasApproved, record);
+      await callBack(hasApproved, record);
       // An approval that produced nothing is a failure, and the dApp is
       // told so. The screens register their signing callback from an
       // effect while Approve is enabled from another, so a screen whose
