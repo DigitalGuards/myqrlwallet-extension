@@ -452,6 +452,34 @@ describe("DAppRequestStore answers the request the user clicked on", () => {
     });
   });
 
+  it("runs the handler bound at click time even when another request registers during the worker round trip", async () => {
+    const callBackA = vi.fn().mockResolvedValue(undefined);
+    const callBackB = vi.fn().mockResolvedValue(undefined);
+    const store = buildStore("request-a");
+    store.setOnPermissionCallBack(callBackA, "request-a");
+    mockedBrowser.runtime.sendMessage.mockImplementation((message: unknown) => {
+      if (
+        isRecord(message) &&
+        message.action === EXTENSION_MESSAGES.DAPP_REQUEST_IN_PROGRESS
+      ) {
+        // While the worker answers, request B takes the slot and its screen registers.
+        swapInAnotherRequest(store);
+        store.setOnPermissionCallBack(callBackB, "request-b");
+        return Promise.resolve({ accepted: true });
+      }
+      return Promise.resolve(undefined);
+    });
+
+    await store.onPermission(true);
+
+    expect(callBackA).toHaveBeenCalledTimes(1);
+    expect(callBackB).not.toHaveBeenCalled();
+    expect(sentResponse()).toMatchObject({
+      requestId: "request-a",
+      hasApproved: true,
+    });
+  });
+
   it("asks the service worker before it does any work (L-2)", async () => {
     const seenBeforeCallback: unknown[] = [];
     const store = buildStore("request-a");
