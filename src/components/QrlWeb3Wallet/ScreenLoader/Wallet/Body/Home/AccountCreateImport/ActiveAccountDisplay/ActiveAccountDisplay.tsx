@@ -1,12 +1,14 @@
 import { splitFormattedBalance } from "@/functions/formatBalance";
 import { formatFiatCompact } from "@/functions/formatFiat";
 import { parseBalanceValue } from "@/functions/parseBalanceValue";
+import { ROUTES } from "@/router/router";
 import { useStore } from "@/stores/store";
 import AddressFingerprint from "@/components/QrlWeb3Wallet/ScreenLoader/Shared/AddressDisplay/AddressFingerprint";
 import { useCopy } from "@/hooks/useCopy";
 import {
   Check,
   Copy,
+  Maximize2,
   TrendingDown,
   TrendingUp,
   WifiOff,
@@ -14,11 +16,12 @@ import {
 } from "lucide-react";
 import { observer } from "mobx-react-lite";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 
 /**
  * Hero balance block, styled after the qrlwallet.com Home card: centered
- * balance, fiat estimate with 24h trend, and the address in a copyable
- * mono pill.
+ * balance, fiat estimate with 24h trend, and the address in a split recessed
+ * action bar (copy on the left, full address view on the right).
  */
 const ActiveAccountDisplay = observer(() => {
   const { qrlStore, priceStore, settingsStore } = useStore();
@@ -87,27 +90,41 @@ const ActiveAccountDisplay = observer(() => {
           )}
         </div>
       )}
-      <button
-        type="button"
-        className="mt-1 inline-flex items-center gap-2 rounded-full border border-identity-accent/30 bg-identity-accent/[0.08] px-3 py-1.5 transition-colors hover:bg-identity-accent/[0.14]"
-        aria-label={
-          copyFailed ? t("common.copyFailed") : t("receive.copyAddress")
-        }
-        title={accountAddress}
-        onClick={() => void copy(accountAddress)}
-      >
-        <AddressFingerprint
-          address={accountAddress}
-          className="text-xs text-identity-accent"
+      <div className="inline-flex max-w-full items-stretch overflow-hidden rounded-lg border border-identity-accent/20 bg-black/25">
+        <button
+          type="button"
+          className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 px-2.5 py-1 transition-colors hover:bg-identity-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          aria-label={
+            copyFailed ? t("common.copyFailed") : t("receive.copyAddress")
+          }
+          title={accountAddress}
+          onClick={() => void copy(accountAddress)}
+        >
+          <AddressFingerprint
+            address={accountAddress}
+            className="text-xs text-identity-accent"
+          />
+          {copyFailed ? (
+            <X className="h-3.5 w-3.5 shrink-0 text-destructive" />
+          ) : copiedAddress ? (
+            <Check className="h-3.5 w-3.5 shrink-0 text-success" />
+          ) : (
+            <Copy className="h-3.5 w-3.5 shrink-0 text-identity-accent/70" />
+          )}
+        </button>
+        <span
+          className="w-px self-stretch bg-identity-accent/20"
+          aria-hidden="true"
         />
-        {copyFailed ? (
-          <X className="h-3.5 w-3.5 shrink-0 text-destructive" />
-        ) : copiedAddress ? (
-          <Check className="h-3.5 w-3.5 shrink-0 text-success" />
-        ) : (
-          <Copy className="h-3.5 w-3.5 shrink-0 text-identity-accent/60" />
-        )}
-      </button>
+        <Link
+          to={ROUTES.RECEIVE}
+          className="inline-flex shrink-0 items-center justify-center px-2 py-1 text-muted-foreground transition-colors hover:bg-identity-accent/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          aria-label={t("account.showFullAddress")}
+          title={t("account.showFullAddress")}
+        >
+          <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        </Link>
+      </div>
     </div>
   );
 });
