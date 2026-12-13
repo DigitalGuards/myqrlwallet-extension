@@ -77,7 +77,7 @@ describe("v3 storage isolation", () => {
     expect(await StorageUtil.getActiveAccount()).toBe("");
     expect(await StorageUtil.getSettings()).toEqual({});
     expect(await StorageUtil.getActiveBlockChain()).toMatchObject({
-      chainId: "0x301826",
+      chainId: "0x7e7e",
     });
     await StorageUtil.setKeystores([v3Keystore]);
     await StorageUtil.setAllAccounts([v3Address]);

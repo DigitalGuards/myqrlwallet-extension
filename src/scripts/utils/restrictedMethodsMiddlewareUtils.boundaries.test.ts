@@ -55,7 +55,7 @@ vi.mock("@/configuration/releaseProfile", async (importOriginal) => ({
 
 const ACCOUNT = toChecksumAddress(`Q${"a".repeat(128)}`);
 const ORIGIN = "https://dapp.example";
-const CHAIN = { chainId: "0x301826", defaultRpcUrl: "https://rpc.example" };
+const CHAIN = { chainId: "0x7e7e", defaultRpcUrl: "https://rpc.example" };
 const request = (method: string, params: unknown) => ({
   method,
   params,
@@ -168,7 +168,7 @@ describe("authorization input boundaries", () => {
     17,
     { domain: [] },
     { domain: null },
-    { domain: "0x301826" },
+    { domain: "0x7e7e" },
   ])("refuses malformed typed-data records (%s)", async (typedData) => {
     for (const data of [typedData, JSON.stringify(typedData)]) {
       const result = await checkAccountAndChainHaveBeenAuthorized(
@@ -185,7 +185,7 @@ describe("authorization input boundaries", () => {
   });
 
   it.each([
-    { domain: { chainId: "3151910" } },
+    { domain: { chainId: "32382" } },
     { domain: { name: "Example" } },
     {},
   ])("keeps valid typed-data chain binding (%j)", async (typedData) => {
@@ -247,7 +247,7 @@ describe("authorization input boundaries", () => {
     expect(assertNetwork).not.toHaveBeenCalled();
   });
 
-  it.each(["0x301826", "0x1b3a7"])(
+  it.each(["0x7e7e", "0x1b3a7"])(
     "refuses a dApp signature for chain %s on the mainnet RPC while mainnet pins are null",
     async (chainId) => {
       const mainnetRpcChain = {

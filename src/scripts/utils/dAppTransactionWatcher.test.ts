@@ -118,7 +118,7 @@ const mockSendMessage = vi.spyOn(browser.runtime, "sendMessage");
 const HASH = "0xabc123";
 const HASH_2 = "0xdef456";
 const ACCOUNT = `Q${"a".repeat(128)}`;
-const CHAIN_ID = "0x301826";
+const CHAIN_ID = "0x7e7e";
 const WATCH_STORAGE_KEY = profileStorageKey("DAPP_TX_WATCHES");
 
 const clearStore = (store: Record<string, unknown>) => {

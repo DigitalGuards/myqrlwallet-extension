@@ -6,23 +6,23 @@ const QS =
 
 describe("knownSwapEscrow", () => {
   it("finds the pinned contract on its chain", () => {
-    expect(knownSwapEscrow("0x301826", QS)?.name).toBe("QuantaSwap");
+    expect(knownSwapEscrow("0x7e7e", QS)?.name).toBe("QuantaSwap");
   });
 
   it("matches the chain id case-insensitively", () => {
-    expect(knownSwapEscrow("0X301826", QS)?.name).toBe("QuantaSwap");
+    expect(knownSwapEscrow("0X7E7E", QS)?.name).toBe("QuantaSwap");
   });
 
   it("matches the address case-insensitively", () => {
     expect(
-      knownSwapEscrow("0x301826", `Q${QS.slice(1).toLowerCase()}`)?.name,
+      knownSwapEscrow("0x7e7e", `Q${QS.slice(1).toLowerCase()}`)?.name,
     ).toBe("QuantaSwap");
   });
 
   it("rejects another chain, another address and bad input", () => {
     expect(knownSwapEscrow("0x1", QS)).toBeUndefined();
-    expect(knownSwapEscrow("0x301826", `Q${"12".repeat(64)}`)).toBeUndefined();
+    expect(knownSwapEscrow("0x7e7e", `Q${"12".repeat(64)}`)).toBeUndefined();
     expect(knownSwapEscrow(undefined, QS)).toBeUndefined();
-    expect(knownSwapEscrow("0x301826", undefined)).toBeUndefined();
+    expect(knownSwapEscrow("0x7e7e", undefined)).toBeUndefined();
   });
 });

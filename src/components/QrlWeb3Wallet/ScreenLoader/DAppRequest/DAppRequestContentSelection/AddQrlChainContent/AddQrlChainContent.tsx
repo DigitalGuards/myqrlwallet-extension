@@ -73,7 +73,10 @@ const AddQrlChainContent = observer(() => {
     // has been posted. Clearing it here used to wipe the request before its
     // requestId could be read back, so the dApp was answered 4001 by the
     // approval timeout even though the chain had been added.
-    dAppRequestStore.setOnPermissionCallBack(onPermissionCallBack);
+    dAppRequestStore.setOnPermissionCallBack(
+      onPermissionCallBack,
+      dAppRequestData?.requestId,
+    );
     await dAppRequestStore.onPermission(true);
   };
 

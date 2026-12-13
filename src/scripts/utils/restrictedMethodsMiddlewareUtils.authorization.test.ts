@@ -74,9 +74,9 @@ describe("dApp chain authorization", () => {
   });
 
   it("canonicalizes supported decimal and hexadecimal chain IDs", () => {
-    expect(normalizeChainId(3151910)).toBe("0x301826");
-    expect(normalizeChainId("3151910")).toBe("0x301826");
-    expect(normalizeChainId("0X0301826")).toBe("0x301826");
+    expect(normalizeChainId(32382)).toBe("0x7e7e");
+    expect(normalizeChainId("32382")).toBe("0x7e7e");
+    expect(normalizeChainId("0X07E7E")).toBe("0x7e7e");
     expect(normalizeChainId("1.5")).toBeUndefined();
     expect(normalizeChainId(-1)).toBeUndefined();
   });
@@ -87,10 +87,10 @@ describe("dApp chain authorization", () => {
     );
 
     expect(result.canProceed).toBe(true);
-    expect(result).toMatchObject({ authorizedChainId: "0x301826" });
+    expect(result).toMatchObject({ authorizedChainId: "0x7e7e" });
   });
 
-  it.each(["0x301826", "3151910", 3151910])(
+  it.each(["0x7e7e", "32382", 32382])(
     "accepts an explicit SDK transaction chain matching the wallet (%s)",
     async (chainId) => {
       const result = await checkAccountAndChainHaveBeenAuthorized(
@@ -100,7 +100,7 @@ describe("dApp chain authorization", () => {
       );
       expect(result).toMatchObject({
         canProceed: true,
-        authorizedChainId: "0x301826",
+        authorizedChainId: "0x7e7e",
       });
     },
   );
@@ -138,7 +138,7 @@ describe("dApp chain authorization", () => {
       method: RESTRICTED_METHODS.QRL_SEND_TRANSACTION,
       params: [{ from: ACCOUNT, chainId: "0x539" }],
       requestId: "request-id",
-      authorizedChainId: "0x301826",
+      authorizedChainId: "0x7e7e",
       requestData: { senderData: { url: `${ORIGIN}/request` } },
     });
     expect(result.canProceed).toBe(false);
@@ -149,17 +149,21 @@ describe("dApp chain authorization", () => {
 
   it("checks pinned RPC identity even for an explicitly matching transaction chain", async () => {
     vi.mocked(assertV3Network).mockRejectedValueOnce(
-      new Error("The RPC does not match the pinned Testnet v3 Private network."),
+      new Error(
+        "The RPC does not match the pinned RC1 Testnet Private network.",
+      ),
     );
     const result = await revalidateAuthorizedDAppRequest({
       method: RESTRICTED_METHODS.QRL_SEND_TRANSACTION,
-      params: [{ from: ACCOUNT, chainId: "0x301826" }],
+      params: [{ from: ACCOUNT, chainId: "0x7e7e" }],
       requestId: "request-id",
-      authorizedChainId: "0x301826",
+      authorizedChainId: "0x7e7e",
       requestData: { senderData: { url: `${ORIGIN}/request` } },
     });
     expect(result.canProceed).toBe(false);
-    expect(result.proceedError?.message).toContain("pinned Testnet v3 Private network");
+    expect(result.proceedError?.message).toContain(
+      "pinned RC1 Testnet Private network",
+    );
   });
 
   it.each([
@@ -224,12 +228,12 @@ describe("dApp chain authorization", () => {
     const result = await checkAccountAndChainHaveBeenAuthorized(
       request(RESTRICTED_METHODS.QRL_SIGN_TYPED_DATA_V4, [
         upperPrefixLowerBody,
-        { domain: { chainId: "0x301826" } },
+        { domain: { chainId: "0x7e7e" } },
       ]),
     );
 
     expect(result.canProceed).toBe(true);
-    expect(result).toMatchObject({ authorizedChainId: "0x301826" });
+    expect(result).toMatchObject({ authorizedChainId: "0x7e7e" });
   });
 
   it("rejects a signing account with one different nibble", async () => {
@@ -237,7 +241,7 @@ describe("dApp chain authorization", () => {
     const result = await checkAccountHasBeenAuthorized(
       request(RESTRICTED_METHODS.QRL_SIGN_TYPED_DATA_V4, [
         differentAccount,
-        { domain: { chainId: "0x301826" } },
+        { domain: { chainId: "0x7e7e" } },
       ]),
     );
 
@@ -292,7 +296,7 @@ describe("dApp chain authorization", () => {
       method: RESTRICTED_METHODS.PERSONAL_SIGN,
       params: ["0x1234", ACCOUNT],
       requestId: "request-id",
-      authorizedChainId: "0x301826",
+      authorizedChainId: "0x7e7e",
       requestData: { senderData: { url: `${ORIGIN}/request` } },
     });
 
@@ -306,7 +310,7 @@ describe("dApp chain authorization", () => {
 describe("custom-chain QNS registry validation", () => {
   const chain = {
     chainName: "Local QRL",
-    chainId: "0x301826",
+    chainId: "0x7e7e",
     nativeCurrency: { name: "Quanta", symbol: "Quanta", decimals: 18 },
     rpcUrls: ["https://rpc.example"],
     blockExplorerUrls: [],
@@ -386,12 +390,12 @@ describe("dApp chain authorization for PQ signing methods", () => {
     const result = await checkAccountAndChainHaveBeenAuthorized(
       request(RESTRICTED_METHODS.QRL_SIGN_TYPED_DATA, [
         ACCOUNT,
-        { domain: { chainId: 3151910 } },
+        { domain: { chainId: 32382 } },
       ]),
     );
 
     expect(result.canProceed).toBe(true);
-    expect(result).toMatchObject({ authorizedChainId: "0x301826" });
+    expect(result).toMatchObject({ authorizedChainId: "0x7e7e" });
   });
 
   it("binds qrl_signTypedData without a declared chain to the active chain", async () => {
@@ -403,7 +407,7 @@ describe("dApp chain authorization for PQ signing methods", () => {
     );
 
     expect(result.canProceed).toBe(true);
-    expect(result).toMatchObject({ authorizedChainId: "0x301826" });
+    expect(result).toMatchObject({ authorizedChainId: "0x7e7e" });
   });
 
   it("allows qrl_signMessage on the authorized active chain", async () => {
@@ -412,7 +416,7 @@ describe("dApp chain authorization for PQ signing methods", () => {
     );
 
     expect(result.canProceed).toBe(true);
-    expect(result).toMatchObject({ authorizedChainId: "0x301826" });
+    expect(result).toMatchObject({ authorizedChainId: "0x7e7e" });
   });
 
   it("rejects qrl_signMessage when the active chain was not granted", async () => {
@@ -439,7 +443,7 @@ describe("dApp chain authorization for PQ signing methods", () => {
       method: RESTRICTED_METHODS.QRL_SIGN_MESSAGE,
       params: [ACCOUNT, "0xdeadbeef"],
       requestId: "request-id",
-      authorizedChainId: "0x301826",
+      authorizedChainId: "0x7e7e",
       requestData: { senderData: { url: `${ORIGIN}/request` } },
     });
 
@@ -466,9 +470,9 @@ describe("dApp chain authorization for PQ signing methods", () => {
   it("revalidation rejects an approved qrl_signTypedData_v4 request", async () => {
     const result = await revalidateAuthorizedDAppRequest({
       method: RESTRICTED_METHODS.QRL_SIGN_TYPED_DATA_V4,
-      params: [ACCOUNT, { domain: { chainId: "0x301826" } }],
+      params: [ACCOUNT, { domain: { chainId: "0x7e7e" } }],
       requestId: "request-id",
-      authorizedChainId: "0x301826",
+      authorizedChainId: "0x7e7e",
       requestData: { senderData: { url: `${ORIGIN}/request` } },
     });
 
@@ -482,9 +486,9 @@ describe("dApp chain authorization for PQ signing methods", () => {
   it("revalidation lets an approved qrl_signTypedData request proceed", async () => {
     const result = await revalidateAuthorizedDAppRequest({
       method: RESTRICTED_METHODS.QRL_SIGN_TYPED_DATA,
-      params: [ACCOUNT, { domain: { chainId: "0x301826" } }],
+      params: [ACCOUNT, { domain: { chainId: "0x7e7e" } }],
       requestId: "request-id",
-      authorizedChainId: "0x301826",
+      authorizedChainId: "0x7e7e",
       requestData: { senderData: { url: `${ORIGIN}/request` } },
     });
 
@@ -495,19 +499,19 @@ describe("dApp chain authorization for PQ signing methods", () => {
     const result = await checkAccountAndChainHaveBeenAuthorized(
       request(RESTRICTED_METHODS.QRL_SIGN_TYPED_DATA, [
         ACCOUNT,
-        { domain: { chainId: "0x301826" } },
+        { domain: { chainId: "0x7e7e" } },
       ]),
     );
 
     expect(result.canProceed).toBe(true);
-    expect(result).toMatchObject({ authorizedChainId: "0x301826" });
+    expect(result).toMatchObject({ authorizedChainId: "0x7e7e" });
   });
 });
 
 describe("wallet_addQRLChain rpcUrls validation (L5)", () => {
   const chain = {
     chainName: "Some chain",
-    chainId: "0x301826",
+    chainId: "0x7e7e",
     nativeCurrency: { name: "Quanta", symbol: "Quanta", decimals: 18 },
     blockExplorerUrls: [],
     iconUrls: [],
@@ -755,7 +759,7 @@ describe("locked-wallet authorization oracle (L6/L-1)", () => {
   const UNAUTHORIZED_CODE = 4100;
 
   const capabilitiesRequest = (from: string) =>
-    request(RESTRICTED_METHODS.WALLET_GET_CAPABILITIES, [from, ["0x301826"]]);
+    request(RESTRICTED_METHODS.WALLET_GET_CAPABILITIES, [from, ["0x7e7e"]]);
   const sendTransactionRequest = (from: string) =>
     request(RESTRICTED_METHODS.QRL_SEND_TRANSACTION, [{ from }]);
 
@@ -876,7 +880,7 @@ describe("locked-wallet authorization oracle (L6/L-1)", () => {
       const message = result.proceedError?.message ?? "";
       expect(message).not.toContain(ACCOUNT);
       expect(message).not.toContain(UNAUTHORIZED_ACCOUNT);
-      expect(message).not.toContain("0x301826");
+      expect(message).not.toContain("0x7e7e");
       expect(message).not.toContain("0x539");
       expect(message).not.toContain("chain");
       expect(message).not.toContain("authorized");
@@ -1023,7 +1027,7 @@ describe("locked-wallet authorization oracle (L6/L-1)", () => {
 
     expect(authorized).toMatchObject({
       canProceed: true,
-      authorizedChainId: "0x301826",
+      authorizedChainId: "0x7e7e",
     });
     expect(unauthorized.canProceed).toBe(false);
     expect(unauthorized.proceedError?.message).toContain(
@@ -1054,7 +1058,7 @@ describe("locked-wallet authorization oracle (L6/L-1)", () => {
       method: RESTRICTED_METHODS.QRL_SEND_TRANSACTION,
       params: [{ from: UNAUTHORIZED_ACCOUNT }],
       requestId: "request-id",
-      authorizedChainId: "0x301826",
+      authorizedChainId: "0x7e7e",
       requestData: { senderData: { url: `${ORIGIN}/request` } },
     });
 
@@ -1075,7 +1079,7 @@ describe("locked-wallet authorization oracle (L6/L-1)", () => {
       method: RESTRICTED_METHODS.QRL_SIGN_MESSAGE,
       params: [ACCOUNT, "0xdeadbeef"],
       requestId: "request-id",
-      authorizedChainId: "0x301826",
+      authorizedChainId: "0x7e7e",
       requestData: { senderData: { url: `${ORIGIN}/request` } },
     });
 
@@ -1088,7 +1092,7 @@ describe("locked-wallet authorization oracle (L6/L-1)", () => {
       method: RESTRICTED_METHODS.QRL_SEND_TRANSACTION,
       params: [{ from: UNAUTHORIZED_ACCOUNT }],
       requestId: "request-id",
-      authorizedChainId: "0x301826",
+      authorizedChainId: "0x7e7e",
       requestData: { senderData: { url: `${ORIGIN}/request` } },
     });
 
@@ -1108,7 +1112,7 @@ describe("locked-wallet authorization oracle (L6/L-1)", () => {
       method: RESTRICTED_METHODS.QRL_SIGN_MESSAGE,
       params: [ACCOUNT, "0xdeadbeef"],
       requestId: "request-id",
-      authorizedChainId: "0x301826",
+      authorizedChainId: "0x7e7e",
       requestData: { senderData: { url: `${ORIGIN}/request` } },
     });
 

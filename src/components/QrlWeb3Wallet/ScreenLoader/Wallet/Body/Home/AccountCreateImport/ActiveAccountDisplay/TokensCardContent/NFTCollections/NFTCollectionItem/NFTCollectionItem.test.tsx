@@ -345,7 +345,7 @@ describe("NFTCollectionItem", () => {
       <StoreProvider
         value={mockedStore({
           qrlStore: {
-            qrlConnection: { blockchain: { chainId: "0x301826" } },
+            qrlConnection: { blockchain: { chainId: "0x7e7e" } },
             activeAccount: { accountAddress: address },
             getNftCollectionDetails,
             getOwnedNftTokens,

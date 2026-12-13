@@ -1,18 +1,25 @@
 import { isRecord } from "@/utilities/storageGuards";
 
 /**
- * The QRL 2.0 test network the wallet talks to: chain 3151910, live since
- * 8 Dec 2026, with 64-byte (Keccak-512) block and transaction hashes.
+ * The QRL 2.0 test network the wallet talks to: the QRL Foundation's
+ * "QRL v2.0 RC1 Testnet", chain 32382, live since 12 Dec 2026, with 64-byte
+ * (Keccak-512) block and transaction hashes.
  */
-export const V3_CHAIN_ID = "0x301826";
+export const V3_CHAIN_ID = "0x7e7e";
 export const V3_GENESIS_HASH =
-  "0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10";
-export const V3_RPC_URL = "https://qrlwallet.com/api/qrl-rpc/testnet512";
+  "0x880e3f8219e3973925460db9301c8a7c5a749ba112bf53d2cf147753d9a95aab5b9daea6da1e87e9d55ec622db2e98bf71b6728e1b8a65585d7a59b93785b1e7";
+export const V3_RPC_URL = "https://qrlwallet.com/api/qrl-rpc/rc1";
 /**
- * The previous test network (chain 3151909, 32-byte hashes). Builds up to
- * 1.4.7 used it. Kept only so stored chain lists can be moved on read.
+ * The test networks earlier builds used, oldest first. Kept only so stored
+ * chain lists, site grants and history entries can be moved on read.
+ * - 0x301825: chain 3151909 with 32-byte hashes, builds up to 1.4.7.
+ * - 0x301826: chain 3151910 with 64-byte hashes, build 1.4.8.
  */
-export const LEGACY_V3_CHAIN_ID = "0x301825";
+export const RETIRED_V3_CHAIN_IDS: readonly string[] = ["0x301825", "0x301826"];
+/** True when `chainId` is one of the retired test networks, in any case. */
+export const isRetiredV3ChainId = (chainId: unknown): boolean =>
+  typeof chainId === "string" &&
+  RETIRED_V3_CHAIN_IDS.includes(chainId.toLowerCase());
 /**
  * Fixed name of the storage area every v3 build keeps its wallet in. It was
  * built from the first v3 network's chain id and genesis hash and stays that
@@ -23,7 +30,11 @@ export const LEGACY_V3_CHAIN_ID = "0x301825";
  */
 export const V3_STORAGE_PREFIX =
   "v3:0x301825:0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4:";
-/** The QNS registry on the test network, the same one qrlwallet.com resolves .qrl names with. */
+/**
+ * The QNS registry on the test network, the same one qrlwallet.com resolves
+ * .qrl names with. The RC1 Testnet holds it at the address the 512-bit
+ * network used, with identical code.
+ */
 export const V3_QNS_REGISTRY =
   "Q71D5194EaaBF33e753b9F5ae7375C9c77F063Ed0CB2908De65D0ba00354da0bf40403Eb0247A536760625Ca6AB9bBB58B875A72c8DCdB67FEDA2266580D05405";
 
@@ -116,7 +127,7 @@ type IdentityMessages = { unavailable: string; mismatch: string };
 
 const V3_MESSAGES: IdentityMessages = {
   unavailable: "The v3 network is unavailable.",
-  mismatch: "The RPC does not match the pinned Testnet v3 network.",
+  mismatch: "The RPC does not match the pinned RC1 Testnet network.",
 };
 
 const MAINNET_MESSAGES: IdentityMessages = {

@@ -131,6 +131,7 @@ const QrlPqSign = observer(() => {
           await pqSign(record);
         }
       },
+      dAppRequestData?.requestId,
     );
   }, [dAppRequestData]);
 

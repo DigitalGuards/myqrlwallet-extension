@@ -1407,7 +1407,7 @@ describe("TokenTransfer", () => {
         expect(mockResolveQrnsName).toHaveBeenCalledWith(
           "alice.qrl",
           expect.objectContaining({
-            chainId: "0x301826",
+            chainId: "0x7e7e",
             defaultRpcUrl: QRNS_RPC_URL,
             qrnsRegistryAddress: QRNS_REGISTRY,
           }),

@@ -8,9 +8,11 @@ import { areAddressesEquivalent } from "@/utilities/addressUtil";
  * `refund` or `withdraw` are generic, so any contract can imitate them; the
  * pinned address is what makes the explanation trustworthy.
  *
- * Source of the entry: `config/protocol-v2.json` in the public
- * DigitalGuards/QuantaSwap repository (`qrlChainId` 3151910, `qrlHtlc`),
- * the HTLCv3 escrow compiled with Hyperion 0.4.0 for the 512-bit network.
+ * Source of the entry: `qrlHtlc` in `config/protocol-v2.json` of the public
+ * DigitalGuards/QuantaSwap repository, the HTLCv3 escrow compiled with
+ * Hyperion 0.4.0 for the 512-bit network (chain 3151910). The RC1 Testnet
+ * (chain 32382) holds the same contract at the same address with identical
+ * code (checked with qrl_getCode on 12 Dec 2026).
  * A redeploy or a mainnet deployment needs a new entry. An address that is
  * missing from this list gets the plain "unknown contract call" view. There
  * is no mainnet entry.

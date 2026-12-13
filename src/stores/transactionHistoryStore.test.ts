@@ -364,7 +364,7 @@ describe("TransactionHistoryStore", () => {
     const current = makeSampleEntry({
       pendingStatus: "pending",
       transactionHash: `0x${"ab".repeat(64)}`,
-      chainId: "0x301826",
+      chainId: "0x7e7e",
     });
     const previous = makeSampleEntry({
       pendingStatus: "pending",
@@ -377,6 +377,34 @@ describe("TransactionHistoryStore", () => {
     expect(store.pendingTransactions).toEqual([current]);
     // The entry itself stays in the list.
     expect(store.transactions).toContainEqual(previous);
+  });
+
+  it("leaves pending entries of the 1.4.8 test network out of the receipt poll", () => {
+    // Chain 3151910 (512-bit hashes) was the current network in 1.4.8. Its
+    // hashes have the same length as the RC1 Testnet's, so only the chain
+    // id keeps the entry out of the poll.
+    const store = new TransactionHistoryStore();
+    const current = makeSampleEntry({
+      pendingStatus: "pending",
+      transactionHash: `0x${"ab".repeat(64)}`,
+      chainId: "0x7e7e",
+    });
+    const from148 = makeSampleEntry({
+      pendingStatus: "pending",
+      transactionHash: `0x${"ef".repeat(64)}`,
+      chainId: "0x301826",
+    });
+    const from148Upper = makeSampleEntry({
+      pendingStatus: "pending",
+      transactionHash: `0x${"12".repeat(64)}`,
+      chainId: "0X301826",
+    });
+
+    store.transactions = [from148, current, from148Upper];
+
+    expect(store.pendingTransactions).toEqual([current]);
+    expect(store.transactions).toContainEqual(from148);
+    expect(store.transactions).toContainEqual(from148Upper);
   });
 
   // ── updateTransaction ──
@@ -1139,7 +1167,7 @@ describe("TransactionHistoryStore", () => {
         makeSampleEntry({
           id: "0xcurrent",
           transactionHash: "0xcurrent",
-          chainId: "0x301826",
+          chainId: "0x7e7e",
           pendingStatus: "confirmed",
           receiptStatusVerified: true,
           nonce: 3,

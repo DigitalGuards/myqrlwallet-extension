@@ -384,7 +384,7 @@ describe("dApp chain-change notifications", () => {
 
   const chainStorage = (activeChainId: unknown) => ({
     ACTIVE_BLOCKCHAIN: activeChainId,
-    ALL_BLOCKCHAINS: [{ chainId: "0x301826" }, { chainId: "0x539" }],
+    ALL_BLOCKCHAINS: [{ chainId: "0x7e7e" }, { chainId: "0x539" }],
   });
 
   it("tells every connected page that the active chain moved", () => {
@@ -393,13 +393,13 @@ describe("dApp chain-change notifications", () => {
 
     notifyDAppChainChanged({
       oldValue: chainStorage("0x539"),
-      newValue: chainStorage("0x301826"),
+      newValue: chainStorage("0x7e7e"),
     });
 
     const notification = {
       jsonrpc: "2.0",
       method: "qrlWallet_chainChanged",
-      params: { chainId: "0x301826", networkVersion: "3151910" },
+      params: { chainId: "0x7e7e", networkVersion: "32382" },
     };
     expect(alpha.write).toHaveBeenCalledWith(notification);
     expect(beta.write).toHaveBeenCalledWith(notification);
@@ -409,8 +409,8 @@ describe("dApp chain-change notifications", () => {
     const stream = register("https://dapp.example");
 
     notifyDAppChainChanged({
-      oldValue: chainStorage("0x301826"),
-      newValue: chainStorage("0X301826"),
+      oldValue: chainStorage("0x7e7e"),
+      newValue: chainStorage("0X7E7E"),
     });
 
     expect(stream.write).not.toHaveBeenCalled();
@@ -452,22 +452,22 @@ describe("dApp chain-change notifications", () => {
       oldValue: chainStorage("0x539"),
       newValue: {
         ACTIVE_BLOCKCHAIN: "0xdeadbe",
-        ALL_BLOCKCHAINS: [{ chainId: "0x301826" }, { chainId: "0x539" }],
+        ALL_BLOCKCHAINS: [{ chainId: "0x7e7e" }, { chainId: "0x539" }],
       },
     });
 
     expect(stream.write).toHaveBeenCalledWith({
       jsonrpc: "2.0",
       method: "qrlWallet_chainChanged",
-      params: { chainId: "0x301826", networkVersion: "3151910" },
+      params: { chainId: "0x7e7e", networkVersion: "32382" },
     });
   });
 
   it("ignores malformed chain entries and preserves their storage order", () => {
     const stream = register("https://dapp.example");
     const newValue = {
-      ACTIVE_BLOCKCHAIN: "0x301826",
-      ALL_BLOCKCHAINS: [null, 7, { chainId: [] }, { chainId: "0x301826" }],
+      ACTIVE_BLOCKCHAIN: "0x7e7e",
+      ALL_BLOCKCHAINS: [null, 7, { chainId: [] }, { chainId: "0x7e7e" }],
     };
     const original = structuredClone(newValue);
 
@@ -476,7 +476,7 @@ describe("dApp chain-change notifications", () => {
     expect(stream.write).toHaveBeenCalledExactlyOnceWith({
       jsonrpc: "2.0",
       method: "qrlWallet_chainChanged",
-      params: { chainId: "0x301826", networkVersion: "3151910" },
+      params: { chainId: "0x7e7e", networkVersion: "32382" },
     });
     expect(newValue).toEqual(original);
   });
@@ -485,7 +485,7 @@ describe("dApp chain-change notifications", () => {
     const stream = register("https://dapp.example");
 
     notifyDAppChainChanged({
-      oldValue: chainStorage("0x301826"),
+      oldValue: chainStorage("0x7e7e"),
       newValue: {
         ACTIVE_BLOCKCHAIN: "0x539",
         ALL_BLOCKCHAINS: [Object.assign([], { chainId: "0x539" })],

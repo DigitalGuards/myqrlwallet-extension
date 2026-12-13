@@ -23,7 +23,7 @@ import {
 const EXTENSION_PATH = fileURLToPath(new URL("../Extension", import.meta.url));
 const POPUP_SIZE = { width: 368, height: 600 };
 const GENESIS =
-  "0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10";
+  "0x880e3f8219e3973925460db9301c8a7c5a749ba112bf53d2cf147753d9a95aab5b9daea6da1e87e9d55ec622db2e98bf71b6728e1b8a65585d7a59b93785b1e7";
 // The wallet's storage area keeps the name it had on the previous test
 // network (chain 3151909), so builds up to 1.4.7 and later builds share it.
 const STORAGE_PREFIX =
@@ -38,9 +38,9 @@ const rpcResult = (method: string): unknown => {
     case "qrl_getBlockByNumber":
       return { hash: GENESIS };
     case "qrl_chainId":
-      return "0x301826";
+      return "0x7e7e";
     case "net_version":
-      return "3151910";
+      return "32382";
     case "net_listening":
       return true;
     case "qrl_getBalance":
@@ -214,10 +214,10 @@ for (const { language, label, copy } of [
       await writeStorage(worker, "local", {
         [SETTINGS_KEY]: settings,
         [`${STORAGE_PREFIX}:BLOCKCHAINS`]: {
-          ACTIVE_BLOCKCHAIN: "0x301826",
+          ACTIVE_BLOCKCHAIN: "0x7e7e",
           ALL_BLOCKCHAINS: [
             {
-              chainId: "0x301826",
+              chainId: "0x7e7e",
               chainName: "QRL fixture",
               rpcUrls: [`${fixture.origin}/rpc`],
               blockExplorerUrls: ["https://example.invalid"],

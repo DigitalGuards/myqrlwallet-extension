@@ -10,7 +10,7 @@ import type {
   TransactionHistoryEntry,
 } from "@/types/transactionHistory";
 import StorageUtil from "@/utilities/storageUtil";
-import { LEGACY_V3_CHAIN_ID } from "@/configuration/releaseProfile";
+import { isRetiredV3ChainId } from "@/configuration/releaseProfile";
 import {
   needsReceipt,
   transactionFailureUpdate,
@@ -165,13 +165,12 @@ class TransactionHistoryStore {
     return merged.filter((tx) => tx.isQrc20Token);
   }
 
-  /** Entries still waiting on a receipt. An entry from the previous test
-   *  network (chain 3151909, 32-byte hashes) can never get one from the
-   *  current network, so it stays out of the receipt poll. */
+  /** Entries still waiting on a receipt. An entry from a retired test
+   *  network (chain 3151909 up to 1.4.7, chain 3151910 in 1.4.8) can never
+   *  get one from the current network, so it stays out of the receipt poll. */
   get pendingTransactions(): TransactionHistoryEntry[] {
     return this.transactions.filter(
-      (tx) =>
-        needsReceipt(tx) && tx.chainId.toLowerCase() !== LEGACY_V3_CHAIN_ID,
+      (tx) => needsReceipt(tx) && !isRetiredV3ChainId(tx.chainId),
     );
   }
 

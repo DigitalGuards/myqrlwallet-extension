@@ -44,7 +44,7 @@ vi.mock("../utils/dAppTransactionWatcher", () => ({
 const ORIGIN = "https://dapp.example";
 const ACCOUNT = toChecksumAddress(`Q${"a".repeat(128)}`);
 const RECIPIENT = toChecksumAddress(`Q${"b".repeat(128)}`);
-const CHAIN_ID = "0x301826";
+const CHAIN_ID = "0x7e7e";
 const DAPPS_KEY = profileStorageKey("DAPPS");
 
 type ResponseShape = Parameters<typeof restrictedMethodsMiddleware>[1];

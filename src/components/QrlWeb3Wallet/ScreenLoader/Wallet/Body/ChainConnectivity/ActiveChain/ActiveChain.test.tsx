@@ -52,10 +52,10 @@ describe("ActiveChain", () => {
 
     expect(screen.getByText("Active chain")).toBeInTheDocument();
     expect(screen.getByText("Mocked Chain Icon")).toBeInTheDocument();
-    expect(screen.getByText("Testnet v3")).toBeInTheDocument();
-    expect(screen.getByText("Chain ID 3151910")).toBeInTheDocument();
+    expect(screen.getByText("RC1 Testnet")).toBeInTheDocument();
+    expect(screen.getByText("Chain ID 32382")).toBeInTheDocument();
     expect(
-      screen.getByText("https://qrlwallet.com/api/qrl-rpc/testnet512"),
+      screen.getByText("https://qrlwallet.com/api/qrl-rpc/rc1"),
     ).toBeInTheDocument();
     const link = screen.getByRole("link", { name: "Edit chain" });
     expect(link).toBeInTheDocument();

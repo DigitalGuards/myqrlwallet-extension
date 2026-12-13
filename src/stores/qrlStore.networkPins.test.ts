@@ -121,7 +121,7 @@ describe("signing and fiat while mainnet is dormant", () => {
     );
     expect(result.error).toBe("");
     expect(sign).toHaveBeenCalledWith(
-      expect.objectContaining({ chainId: "0x301826", type: 2 }),
+      expect.objectContaining({ chainId: "0x7e7e", type: 2 }),
       "test-seed",
     );
     expect(assertV3Network).toHaveBeenCalledExactlyOnceWith(

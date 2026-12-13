@@ -338,8 +338,8 @@ describe("restricted request boundaries", () => {
   it("returns capabilities for positional and indexed-object parameters", async () => {
     setupStorage({ connectedAccounts: [ACCOUNT_A] });
     for (const params of [
-      [ACCOUNT_A, ["0x301826", "0x123"]],
-      { 0: ACCOUNT_A, 1: ["0x301826", "0x123"] },
+      [ACCOUNT_A, ["0x7e7e", "0x123"]],
+      { 0: ACCOUNT_A, 1: ["0x7e7e", "0x123"] },
     ]) {
       const req = buildRequest("wallet_getCapabilities");
       req.params = params;
@@ -349,7 +349,7 @@ describe("restricted request boundaries", () => {
       await restrictedMethodsMiddleware(req, res, vi.fn(), end);
 
       expect(res.result).toEqual({
-        "0x301826": { atomic: { status: "supported" } },
+        "0x7e7e": { atomic: { status: "supported" } },
         "0x123": { atomic: { status: "supported" } },
       });
       expect(res.error).toBeUndefined();
@@ -370,7 +370,7 @@ describe("restricted request boundaries", () => {
     },
   );
 
-  it.each(["0x301826", 42, {}, [null], [42], ["0x301826", {}]])(
+  it.each(["0x7e7e", 42, {}, [null], [42], ["0x7e7e", {}]])(
     "rejects malformed capability chains before opening an approval (%j)",
     async (chains) => {
       setupStorage({ connectedAccounts: [ACCOUNT_A] });
@@ -474,7 +474,7 @@ describe("restricted request boundaries", () => {
 
   it("keeps stored chain records and unrelated dApps intact when pruning deleted accounts", async () => {
     const chains = [
-      { chainId: "0x301826", custom: { label: "First" } },
+      { chainId: "0x7e7e", custom: { label: "First" } },
       { chainId: "0x123", custom: ["Second", "Third"] },
     ];
     const otherDApps = {

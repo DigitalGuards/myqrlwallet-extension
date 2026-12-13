@@ -100,8 +100,8 @@ beforeEach(() => {
   getActiveChain.mockResolvedValue(CHAIN);
   isLocked.mockResolvedValue({ isLocked: false, hasPasswordSet: true });
   getConnection.mockResolvedValue(undefined);
-  rpc.getChainId.mockResolvedValue(3151910n);
-  rpc.getNetworkId.mockResolvedValue(3151910n);
+  rpc.getChainId.mockResolvedValue(32382n);
+  rpc.getNetworkId.mockResolvedValue(32382n);
 });
 
 afterEach(() => {
@@ -412,7 +412,7 @@ describe("unrestricted RPC parameter boundaries", () => {
         maxPriorityFeePerGas: 1,
         nonce: "0x0",
         chainId: V3_CHAIN_ID,
-        networkId: 3151910,
+        networkId: 32382,
         gasLimit: 21000n,
         data: "0x0102",
         input: "0x0102",
@@ -429,7 +429,7 @@ describe("unrestricted RPC parameter boundaries", () => {
         common: {
           customChain: {
             chainId: V3_CHAIN_ID,
-            networkId: 3151910,
+            networkId: 32382,
             name: "QRL",
           },
           baseChain: "mainnet",
@@ -545,7 +545,7 @@ describe("unrestricted RPC parameter boundaries", () => {
   it("answers net_version with the decimal string the node gives", async () => {
     await expect(
       executeUnrestrictedMethod(request(METHODS.NET_VERSION)),
-    ).resolves.toBe("3151910");
+    ).resolves.toBe("32382");
   });
 
   it.each([42, {}, { transactionHash: false }])(
@@ -708,7 +708,7 @@ describe("unrestricted storage boundaries", () => {
         ),
       ).resolves.toMatchObject({
         chainId: V3_CHAIN_ID,
-        networkVersion: "3151910",
+        networkVersion: "32382",
       });
       expect(rpc.getChainId).toHaveBeenCalledOnce();
       expect(rpc.getNetworkId.mock.invocationCallOrder[0]).toBeLessThan(

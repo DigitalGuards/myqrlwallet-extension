@@ -41,7 +41,10 @@ const WatchAssetContent = observer(() => {
         record({ result: true });
       }
     };
-    dAppRequestStore.setOnPermissionCallBack(onPermissionCallBack);
+    dAppRequestStore.setOnPermissionCallBack(
+      onPermissionCallBack,
+      dAppRequestData?.requestId,
+    );
     await dAppRequestStore.onPermission(true);
   };
 

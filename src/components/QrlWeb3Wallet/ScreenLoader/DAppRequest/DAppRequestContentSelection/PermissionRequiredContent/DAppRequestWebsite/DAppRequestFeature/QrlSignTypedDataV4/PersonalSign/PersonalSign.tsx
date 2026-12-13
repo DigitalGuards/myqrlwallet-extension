@@ -77,7 +77,10 @@ const PersonalSign = observer(() => {
         await personalSign(record);
       }
     };
-    dAppRequestStore.setOnPermissionCallBack(onPermissionCallBack);
+    dAppRequestStore.setOnPermissionCallBack(
+      onPermissionCallBack,
+      dAppRequestData?.requestId,
+    );
   }, [dAppRequestData]);
 
   const copyMessage = () => {

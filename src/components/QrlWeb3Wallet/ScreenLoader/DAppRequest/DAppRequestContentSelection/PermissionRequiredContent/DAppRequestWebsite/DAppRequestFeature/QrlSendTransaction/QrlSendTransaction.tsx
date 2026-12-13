@@ -60,7 +60,7 @@ const QrlSendTransaction = observer(() => {
           });
         }
         return Promise.resolve();
-      });
+      }, dAppRequestData?.requestId);
       return;
     }
     // The first three branches keep the exact conditions (and therefore the

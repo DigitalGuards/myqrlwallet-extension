@@ -3,7 +3,7 @@ import { EXPLORER_TIMEOUT_MS } from "@/configuration/assetDiscoveryConfig";
 import { fetchOnChainHistory, ON_CHAIN_PAGE_SIZE } from "./onChainHistory";
 
 const ADDRESS = "Q6153d37Fa4DA7193E6219DCBd2bBe62Fa12905b1";
-const CHAIN = "0x301826";
+const CHAIN = "0x7e7e";
 
 // One realistic row from the live zondscan aggregate endpoint.
 const sampleRow = {
@@ -13,7 +13,8 @@ const sampleRow = {
   Address: "Qc1b1df9180b798534a67816da90f072e976bb4e4",
   From: `Q${"61".repeat(64)}`,
   To: `Q${"c1".repeat(64)}`,
-  TxHash: "0xa0ac2873d4d76142bc4619473a9a639f1ce8e73ccd08ad2c0cbf175ce331bcc6f0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad",
+  TxHash:
+    "0xa0ac2873d4d76142bc4619473a9a639f1ce8e73ccd08ad2c0cbf175ce331bcc6880e3f8219e3973925460db9301c8a7c5a749ba112bf53d2cf147753d9a95aab",
   TimeStamp: "0x6a4fb2e4",
   Amount: "750.000000000000000000",
   PaidFees: "0.000052500000147000",
