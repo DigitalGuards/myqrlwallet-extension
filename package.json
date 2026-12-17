@@ -98,7 +98,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-hook-form": "7.72.1",
-    "react-router-dom": "7.18.3",
+    "react-router-dom": "7.18.8",
     "readable-stream": "4.7.0",
     "rollup": "4.60.3",
     "rollup-plugin-node-polyfills": "0.2.1",
@@ -150,7 +150,8 @@
     "vitest": "$vitest",
     "@noble/hashes": "1.8.0",
     "extension-port-stream": "5.0.3",
-    "fast-uri": "3.1.6",
+    "fast-uri": "3.1.9",
+    "ws": "8.23.3",
     "@theqrl/qrl-wallet-provider": {
       "uuid": "11.1.1"
     },
@@ -159,7 +160,7 @@
       "tmp": "0.2.7"
     },
     "fx-runner": {
-      "shell-quote": "1.9.0"
+      "shell-quote": "1.12.0"
     },
     "node-notifier": {
       "uuid": "11.1.1"
