@@ -67,7 +67,7 @@ const buildMainnetBlockchain = (): BlockchainDataType | null => {
   const explorers = mainnet.explorer === null ? [] : [mainnet.explorer];
   return {
     chainId: mainnet.chainId,
-    chainName: "QRL Mainnet",
+    chainName: "QRL 2.0 Mainnet",
     rpcUrls: [mainnet.rpcUrl],
     blockExplorerUrls: explorers,
     nativeCurrency: {
