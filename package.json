@@ -151,7 +151,7 @@
     "@noble/hashes": "1.8.0",
     "extension-port-stream": "5.0.3",
     "fast-uri": "3.1.9",
-    "ws": "8.23.3",
+    "ws": "8.23.4",
     "@theqrl/qrl-wallet-provider": {
       "uuid": "11.1.1"
     },
