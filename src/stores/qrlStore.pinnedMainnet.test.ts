@@ -116,7 +116,7 @@ describe("a build with mainnet pinned", () => {
     ]);
     expect(DEFAULT_BLOCKCHAIN.chainId).toBe(V3_CHAIN_ID);
     expect(mainnet).toMatchObject({
-      chainName: "QRL Mainnet",
+      chainName: "QRL 2.0 Mainnet",
       defaultRpcUrl: TEST_MAINNET.rpcUrl,
       defaultBlockExplorerUrl: "",
       blockExplorerUrls: [],
