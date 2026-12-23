@@ -234,4 +234,35 @@ describe("Onboarding interrupted by a closed browser", () => {
       hasPasswordSet: false,
     });
   });
+
+  it("keeps both keys when a second import starts before the first is stored", async () => {
+    const other = { address: `Q${"d".repeat(128)}`, crypto: {} };
+    const finish: ((keystore: unknown) => void)[] = [];
+    mockEncrypt.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish.push(resolve);
+        }),
+    );
+    const first = LockManager.encryptAccount({ seed: "0x1", password: "pw" });
+    const second = LockManager.encryptAccount({ seed: "0x2", password: "pw" });
+    await waitFor(() => {
+      expect(finish).toHaveLength(2);
+    });
+
+    finish[0](KEYSTORE);
+    await first;
+    finish[1](other);
+    await second;
+
+    const stored = await StorageUtil.getKeystores();
+    expect(stored.map(({ address }) => address)).toEqual([
+      KEYSTORE.address,
+      other.address,
+    ]);
+    await expect(StorageUtil.getAllAccounts()).resolves.toEqual([
+      ACCOUNT,
+      toChecksumAddress(other.address),
+    ]);
+  });
 });

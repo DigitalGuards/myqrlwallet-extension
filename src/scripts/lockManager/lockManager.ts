@@ -474,8 +474,11 @@ class LockManager {
     if (!password) {
       throw new Error("Refusing to encrypt an account without a password");
     }
-    const keystores = await StorageUtil.getKeystores();
     const encryptedKeyStore = await encryptKeystore(seed, password);
+    // Read after the derivation, which takes seconds: this list is written
+    // back whole, so a copy taken before it would drop the key of another
+    // account added in the meantime.
+    const keystores = await StorageUtil.getKeystores();
     const updatedKeyStores = Array.from(
       new Map(
         [...keystores, encryptedKeyStore].map((item) => [
