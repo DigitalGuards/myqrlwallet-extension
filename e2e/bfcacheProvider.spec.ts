@@ -291,9 +291,10 @@ test("provider survives a back/forward-cache round trip", async () => {
       .getByRole("textbox", { name: "hexSeed" })
       .fill(TEST_ONLY_HEX_SEED);
     await extensionPage.getByRole("button", { name: "Import account" }).click();
-    await extensionPage.getByRole("button", { name: "Continue" }).click();
+    // The import is stored before the wallet unlocks, and the setup tab
+    // then shows the wallet itself.
     await expect(
-      extensionPage.getByRole("heading", { name: "That's All" }),
+      extensionPage.getByRole("heading", { name: "Active account" }),
     ).toBeVisible();
     await extensionPage.close();
 

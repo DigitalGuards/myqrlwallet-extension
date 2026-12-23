@@ -181,18 +181,12 @@ const completeOnboarding = async (
     .getByRole("textbox", { name: "hexSeed" })
     .fill(TEST_ONLY_HEX_SEED);
   await onboarding.getByRole("button", { name: "Import account" }).click();
-  await onboarding.getByRole("button", { name: "Continue" }).click();
+  // The import is stored before the wallet unlocks, and the setup tab
+  // then shows the wallet itself.
   await expect(
-    onboarding.getByRole("heading", { name: "That's All" }),
+    onboarding.getByRole("heading", { name: "Active account" }),
   ).toBeVisible();
-  const onboardingClosed = onboarding.waitForEvent("close");
-  await onboarding
-    .getByRole("button", { name: "Done" })
-    .click({ noWaitAfter: true })
-    .catch((error: unknown) => {
-      if (!onboarding.isClosed()) throw error;
-    });
-  await onboardingClosed;
+  await onboarding.close();
 };
 
 const COINGECKO_QUOTES = JSON.stringify({
@@ -352,18 +346,12 @@ test("balance polling follows lock state and a dead node marks balances stale", 
       .getByRole("textbox", { name: "hexSeed" })
       .fill(TEST_ONLY_HEX_SEED);
     await onboarding.getByRole("button", { name: "Import account" }).click();
-    await onboarding.getByRole("button", { name: "Continue" }).click();
+    // The import is stored before the wallet unlocks, and the setup tab
+    // then shows the wallet itself.
     await expect(
-      onboarding.getByRole("heading", { name: "That's All" }),
+      onboarding.getByRole("heading", { name: "Active account" }),
     ).toBeVisible();
-    const onboardingClosed = onboarding.waitForEvent("close");
-    await onboarding
-      .getByRole("button", { name: "Done" })
-      .click({ noWaitAfter: true })
-      .catch((error: unknown) => {
-        if (!onboarding.isClosed()) throw error;
-      });
-    await onboardingClosed;
+    await onboarding.close();
 
     const wallet = await context.newPage();
     // The poll ticks are what this test drives, so time is faked here and

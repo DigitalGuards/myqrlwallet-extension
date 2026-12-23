@@ -395,6 +395,19 @@ export const cases = {
       );
     },
   },
+  setKeystoresWithActiveAccount: {
+    run: () =>
+      StorageUtil.setKeystoresWithActiveAccount(
+        [malformed<KeyStore>({ address: ACCOUNT, crypto: {} })],
+        OTHER_ACCOUNT,
+      ),
+    edit: (e, f) => {
+      e.local.KEYSTORES = JSON.stringify(
+        f.lists.keystores.filter((v) => v !== f.otherKeystore),
+      );
+      set(e.local, ["ACCOUNTS", "ACTIVE_ACCOUNT"], OTHER_ACCOUNT);
+    },
+  },
   clearKeystores: {
     run: () => StorageUtil.clearKeystores(),
     edit: (e) => {
@@ -826,6 +839,11 @@ export const cases = {
 const mixedRuns: Record<string, WriterCase["run"] | undefined> = {
   setKeystores: (f: Fixture) =>
     StorageUtil.setKeystores([malformed<KeyStore>(f.keystore)]),
+  setKeystoresWithActiveAccount: (f: Fixture) =>
+    StorageUtil.setKeystoresWithActiveAccount(
+      [malformed<KeyStore>(f.keystore)],
+      OTHER_ACCOUNT,
+    ),
   setAllBlockChains: async () =>
     StorageUtil.setAllBlockChains(
       (await StorageUtil.getAllBlockChains()).map((chain) =>
@@ -1170,6 +1188,7 @@ export const checkReadableSiblings = async () => {
 export const writerGroups = {
   wallet: [
     "setKeystores",
+    "setKeystoresWithActiveAccount",
     "clearKeystores",
     "updateLockStateTimeStamp",
     "setSettings",

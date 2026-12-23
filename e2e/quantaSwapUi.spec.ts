@@ -553,21 +553,12 @@ const onboardExtension = async (
     .getByRole("textbox", { name: "hexSeed" })
     .fill(TEST_ONLY_HEX_SEED);
   await extensionPage.getByRole("button", { name: "Import account" }).click();
-  await extensionPage.getByRole("button", { name: "Continue" }).click();
+  // The import is stored before the wallet unlocks, and the setup tab
+  // then shows the wallet itself.
   await expect(
-    extensionPage.getByRole("heading", { name: "That's All" }),
+    extensionPage.getByRole("heading", { name: "Active account" }),
   ).toBeVisible();
-  const closed = extensionPage.waitForEvent("close");
-  // Done closes the onboarding tab. The close can land while the click is
-  // still settling, which Playwright reports as a closed target; that is
-  // the expected outcome, so only a click on a still-open page may fail.
-  await extensionPage
-    .getByRole("button", { name: "Done" })
-    .click({ noWaitAfter: true })
-    .catch((error: unknown) => {
-      if (!extensionPage.isClosed()) throw error;
-    });
-  await closed;
+  await extensionPage.close();
   await expect
     .poll(
       () =>

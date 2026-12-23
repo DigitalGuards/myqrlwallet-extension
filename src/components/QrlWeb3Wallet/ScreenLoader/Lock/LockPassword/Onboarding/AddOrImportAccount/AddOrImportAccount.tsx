@@ -88,9 +88,8 @@ const AddOrImportAccount = observer(
       setMode("choose");
     };
 
-    // Before the "account ready" card: persisting sets the active account
-    // first and finishes the keystore write afterwards, and the backup card
-    // (busy, or showing the persist error) must stay up until that resolves.
+    // Before the "account ready" card: the backup card (busy, or showing
+    // the persist error) must stay up until persisting resolves.
     if (mode === "create" && createdAccount) {
       return (
         <SeedBackup

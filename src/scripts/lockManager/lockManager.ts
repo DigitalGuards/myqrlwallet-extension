@@ -374,25 +374,21 @@ class LockManager {
     }
     const accounts = await StorageUtil.getStoredAccounts();
 
-    // Onboarding.tsx (the only account-creation path that can ever run
-    // against an empty wallet) writes the account pointer before the
-    // keystore that backs it, so accounts.length > 0 with keyStores still
-    // at 0 is a normal in-flight write: the wallet has an account pending,
-    // it has not been wiped (L2, PR #71 audit). M2's extra IS_LOCKED
-    // polling made landing an isLocked() call in that window far more
-    // likely. Answering from memory here, with no
-    // clear, keeps a concurrent write from self-locking the worker
-    // mid-onboarding. hasPasswordSet reports true: an account pointer
-    // already exists, and reporting false here would route every OTHER
-    // open surface's LockPassword screen into onboarding too. If the
-    // write never completes (the keystore write, or Onboarding's own
-    // rollback of the pointer on failure, both fail), lockStore.unlock()
-    // already fails closed against zero keystores regardless of this
-    // flag - see its own `if (!keyStores.length) return "failed"` guard -
-    // and the lock screen's "Reset the wallet" action is always there as
-    // an escape hatch. CreateAccount.tsx and ImportAccount.tsx persist in
-    // the opposite order (keystore first) and never run against an empty
-    // wallet, so neither can hit this window at all.
+    // Accounts listed with no keystore. Onboarding now stores its first
+    // account and keystore in one write (encryptAccount), so current
+    // builds never produce this state; a wallet set up by an older build
+    // that wrote the account pointer first can still be in it, when the
+    // browser closed before the keystore landed (L2, PR #71 audit).
+    // Such a wallet never had keys in memory to clear, so this answers
+    // from memory as before. hasPasswordSet reports true: an account pointer
+    // already exists, and reporting false here would route every open
+    // surface's LockPassword screen into onboarding over that account.
+    // lockStore.unlock() fails closed against zero keystores regardless of
+    // this flag - see its own `if (!keyStores.length) return "failed"`
+    // guard - and the lock screen's "Reset the wallet" action is always
+    // there as an escape hatch. CreateAccount.tsx and ImportAccount.tsx
+    // persist the keystore first and never run against an empty wallet,
+    // so neither can produce this state.
     if (accounts.length > 0 && keyStores.length === 0) {
       return {
         isLocked: this.decryptedKeys === undefined,
@@ -455,7 +451,8 @@ class LockManager {
    * Encrypt and persist one new account's seed.
    *
    * The password is optional. First-run onboarding supplies the one the
-   * user just typed, at a point where this worker holds none yet.
+   * user just typed, at a point where this worker holds none yet, and its
+   * account is stored and made active in the same write as its keystore.
    * In-wallet create/import omit it, and the password the unlock session
    * already put in this class's memory is used in place, so the plaintext
    * stays here.
@@ -479,14 +476,25 @@ class LockManager {
     }
     const keystores = await StorageUtil.getKeystores();
     const encryptedKeyStore = await encryptKeystore(seed, password);
-    const updatedKeyStores = [...keystores, encryptedKeyStore];
-    await StorageUtil.setKeystores(
-      Array.from(
-        new Map(
-          updatedKeyStores.map((item) => [item.address.toLowerCase(), item]),
-        ).values(),
-      ),
+    const updatedKeyStores = Array.from(
+      new Map(
+        [...keystores, encryptedKeyStore].map((item) => [
+          item.address.toLowerCase(),
+          item,
+        ]),
+      ).values(),
     );
+    if (explicitPassword) {
+      // First-run onboarding: the account and the key that unlocks it land
+      // in one storage write. Written apart, a browser closed in between
+      // left a wallet that listed the account and refused the password.
+      await StorageUtil.setKeystoresWithActiveAccount(
+        updatedKeyStores,
+        encryptedKeyStore.address,
+      );
+    } else {
+      await StorageUtil.setKeystores(updatedKeyStores);
+    }
     // Add the new account key directly to in-memory keys. This keeps the
     // worker responsive while preserving the existing decrypted keys.
     const newKey: DecryptedKeyType = {
