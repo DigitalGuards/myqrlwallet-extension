@@ -256,15 +256,12 @@ for (const { language, label, copy } of [
         .getByRole("textbox", { name: "hexSeed" })
         .fill(TEST_ONLY_HEX_SEED);
       await onboarding.getByRole("button", { name: "Import account" }).click();
-      await onboarding.getByRole("button", { name: "Continue" }).click();
-      const closed = onboarding.waitForEvent("close");
-      await onboarding
-        .getByRole("button", { name: "Done" })
-        .click({ noWaitAfter: true })
-        .catch((error: unknown) => {
-          if (!onboarding.isClosed()) throw error;
-        });
-      await closed;
+      // The import is stored before the wallet unlocks, and the setup tab
+      // then shows the wallet itself.
+      await expect(
+        onboarding.getByRole("heading", { name: en["home.activeAccount"] }),
+      ).toBeVisible();
+      await onboarding.close();
 
       const popup = await context.newPage();
       await popup.goto(popupUrl);

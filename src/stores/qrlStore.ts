@@ -1097,7 +1097,7 @@ class QrlStore {
         return {
           ...tokenDetails,
           error:
-            "Could not retreive the token with the entered contract address",
+            "Could not retrieve the token with the entered contract address",
         };
       }
     }

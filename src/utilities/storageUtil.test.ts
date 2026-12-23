@@ -290,6 +290,31 @@ describe("StorageUtil", () => {
       expect(mockLocal.set).not.toHaveBeenCalled();
       expect(mockLocal.remove).not.toHaveBeenCalled();
     });
+
+    it("stores a first account and its keystore in one write", async () => {
+      await StorageUtil.setKeystoresWithActiveAccount(
+        [KEYSTORE],
+        ACCOUNT.toLowerCase(),
+      );
+
+      expect(mockLocal.set).toHaveBeenCalledTimes(1);
+      expect(Object.keys(mockLocal.set.mock.calls[0][0]).sort()).toEqual(
+        [profileStorageKey("ACCOUNTS"), profileStorageKey("KEYSTORES")].sort(),
+      );
+      await expect(StorageUtil.getKeystores()).resolves.toEqual([KEYSTORE]);
+      await expect(StorageUtil.getAllAccounts()).resolves.toEqual([ACCOUNT]);
+      await expect(StorageUtil.getActiveAccount()).resolves.toBe(ACCOUNT);
+    });
+
+    it("writes neither the account nor the keystore when the keystore is unreadable", async () => {
+      await expect(
+        StorageUtil.setKeystoresWithActiveAccount(
+          [malformed<KeyStore>({ id: "bad", address: "Q123" })],
+          ACCOUNT,
+        ),
+      ).rejects.toThrow("invalid QRL address");
+      expect(mockLocal.set).not.toHaveBeenCalled();
+    });
   });
 
   // ── Lock state timestamp ───────────────────────────────────

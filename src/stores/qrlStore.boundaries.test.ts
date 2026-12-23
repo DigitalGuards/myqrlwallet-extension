@@ -181,7 +181,7 @@ describe("contract response boundaries", () => {
       responses.set(name, value);
       expect(await createStore().getQrc20TokenDetails(CONTRACT)).toEqual({
         token: undefined,
-        error: "Could not retreive the token with the entered contract address",
+        error: "Could not retrieve the token with the entered contract address",
       });
     },
   );

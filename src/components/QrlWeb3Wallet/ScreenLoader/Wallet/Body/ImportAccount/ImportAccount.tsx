@@ -136,7 +136,7 @@ const ImportAccount = observer(() => {
     // Pointer after the keystore: an account the wallet points at always has
     // a key behind it. Safe here because the wallet already has at least one
     // account, so the service worker never sees the keystores-without-
-    // accounts state that onboarding has to order around.
+    // accounts state that onboarding avoids with its single write.
     try {
       await qrlStore.setActiveAccount(importedAccount.address);
     } catch (error) {

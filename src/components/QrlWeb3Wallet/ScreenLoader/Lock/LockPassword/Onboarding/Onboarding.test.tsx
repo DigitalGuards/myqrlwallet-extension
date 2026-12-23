@@ -4,16 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import StorageUtil from "@/utilities/storageUtil";
 import Onboarding from "./Onboarding";
-
-vi.mock("@/utilities/storageUtil", () => ({
-  default: {
-    getAllAccounts: vi.fn().mockResolvedValue(["QExisting"]),
-    setAllAccounts: vi.fn().mockResolvedValue(undefined),
-    clearActiveAccount: vi.fn().mockResolvedValue(undefined),
-  },
-}));
 
 vi.mock(
   "@/components/QrlWeb3Wallet/ScreenLoader/Lock/LockPassword/Onboarding/Welcome/Welcome",
@@ -85,7 +76,7 @@ describe("Onboarding", () => {
     expect(screen.getByText("Mocked Welcome")).toBeInTheDocument();
   });
 
-  it("points the active account before the keystore write, so the service worker never sees keystores without an account", async () => {
+  it("points the active account only after the keystore write", async () => {
     const calls: string[] = [];
     const encryptAccount = vi.fn(() => {
       calls.push("encrypt");
@@ -109,21 +100,18 @@ describe("Onboarding", () => {
     await waitFor(() => {
       expect(setActiveAccount).toHaveBeenCalledWith("QNew");
     });
-    expect(calls).toEqual(["activate", "encrypt"]);
+    expect(calls).toEqual(["encrypt", "activate"]);
   });
 
-  it("rolls the account pointer back when the keystore write fails", async () => {
+  it("leaves the account pointer alone when the keystore write fails", async () => {
     const setActiveAccount = vi.fn(async () => {});
-    const clearAccountState = vi.fn();
-    const setAllAccounts = vi.spyOn(StorageUtil, "setAllAccounts");
-    const clearActiveAccount = vi.spyOn(StorageUtil, "clearActiveAccount");
+    const encryptAccount = vi.fn(() =>
+      Promise.reject(new Error("service worker unreachable")),
+    );
     renderComponent(
       mockedStore({
-        lockStore: {
-          encryptAccount: () =>
-            Promise.reject(new Error("service worker unreachable")),
-        },
-        qrlStore: { setActiveAccount, clearAccountState },
+        lockStore: { encryptAccount },
+        qrlStore: { setActiveAccount, clearAccountState: () => {} },
       }),
     );
 
@@ -131,10 +119,8 @@ describe("Onboarding", () => {
     await userEvent.click(screen.getByText("add account"));
 
     await waitFor(() => {
-      expect(clearAccountState).toHaveBeenCalled();
+      expect(encryptAccount).toHaveBeenCalled();
     });
-    expect(setActiveAccount).toHaveBeenCalledWith("QNew");
-    expect(setAllAccounts).toHaveBeenCalledWith(["QExisting"]);
-    expect(clearActiveAccount).toHaveBeenCalled();
+    expect(setActiveAccount).not.toHaveBeenCalled();
   });
 });

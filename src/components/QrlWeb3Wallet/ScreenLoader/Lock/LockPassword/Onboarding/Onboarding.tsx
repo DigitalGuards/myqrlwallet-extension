@@ -1,5 +1,4 @@
 import { useStore } from "@/stores/store";
-import StorageUtil from "@/utilities/storageUtil";
 import { Web3BaseWalletAccount } from "@theqrl/web3";
 import { observer } from "mobx-react-lite";
 import { useEffect, useState } from "react";
@@ -45,22 +44,13 @@ const Onboarding = observer(() => {
   };
 
   const addAnAccountToWallet = async (account: Web3BaseWalletAccount) => {
-    // Order matters: the service worker reads "keystores but no account
-    // entry" as a first-run state and drops its in-memory keys, so the
-    // account pointer has to exist before the keystore lands or the wallet
-    // ends onboarding locked. A failed keystore write then rolls the
-    // pointer back, so the wallet never points at an address with no
-    // keystore.
-    const previousAccounts = await StorageUtil.getAllAccounts();
+    // The service worker stores the keystore, the account entry and the
+    // active-account pointer in one write, so a browser closed at any
+    // point leaves either a wallet that unlocks or a first-run state. The
+    // pointer is set here only after that, which also keeps the "account
+    // ready" card (and with it Done) away until the key is on disk.
+    await lockStore.encryptAccount(account, password);
     await qrlStore.setActiveAccount(account.address);
-    try {
-      await lockStore.encryptAccount(account, password);
-    } catch (error) {
-      await StorageUtil.setAllAccounts(previousAccounts).catch(() => {});
-      await StorageUtil.clearActiveAccount().catch(() => {});
-      qrlStore.clearAccountState();
-      throw error;
-    }
     // Name it now so the header reads "Account N" immediately.
     // Never let a naming failure strand onboarding after the keystore is
     // already persisted: syncLabels backstops the label later.

@@ -200,18 +200,12 @@ test("puts a decoded token approval in words on the approval screen", async () =
       .getByRole("textbox", { name: "hexSeed" })
       .fill(TEST_ONLY_HEX_SEED);
     await extensionPage.getByRole("button", { name: "Import account" }).click();
-    await extensionPage.getByRole("button", { name: "Continue" }).click();
+    // The import is stored before the wallet unlocks, and the setup tab
+    // then shows the wallet itself.
     await expect(
-      extensionPage.getByRole("heading", { name: "That's All" }),
+      extensionPage.getByRole("heading", { name: "Active account" }),
     ).toBeVisible();
-    const onboardingClosed = extensionPage.waitForEvent("close");
-    await extensionPage
-      .getByRole("button", { name: "Done" })
-      .click({ noWaitAfter: true })
-      .catch((error: unknown) => {
-        if (!extensionPage.isClosed()) throw error;
-      });
-    await onboardingClosed;
+    await extensionPage.close();
 
     // An imported token and collection so the summary can name the asset.
     await writeStorage(serviceWorker, "local", {

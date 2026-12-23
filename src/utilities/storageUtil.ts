@@ -422,6 +422,57 @@ export const LockState = Object.freeze({
 
 export type LockStateType = (typeof LockState)[keyof typeof LockState];
 
+// The stored KEYSTORES value with `keystores` merged into it.
+const buildKeystoresValue = async (keystores: KeyStore[]): Promise<string> => {
+  if (
+    keystores.some(
+      (keystore) =>
+        !isQrlAddress(keystore.address) &&
+        !isLegacyQrlAddress(keystore.address),
+    )
+  ) {
+    throw new Error("Cannot persist a keystore with an invalid QRL address");
+  }
+  if (!isArrayOf(keystores, isStoredKeystore))
+    throw new Error("Cannot persist an unreadable keystore");
+  const storageData = await readLocalStorage(KEYSTORES_IDENTIFIER);
+  const stored = storageData[KEYSTORES_IDENTIFIER];
+  let raw: unknown = stored;
+  if (typeof stored === "string" && stored !== "") {
+    try {
+      raw = JSON.parse(stored);
+    } catch {
+      throw new KeystoreStorageCorruptError();
+    }
+  }
+  return JSON.stringify(
+    mergeStorageArray(
+      getStorageArray(raw === "" ? undefined : raw, KEYSTORES_IDENTIFIER),
+      keystores,
+      isStoredKeystore,
+      (keystore) => keystore.address.toLowerCase(),
+      (raw, replacement) => replaceStoredEntry("keystore", raw, replacement),
+    ),
+  );
+};
+
+// The stored ACCOUNTS record with its account list replaced by `accountList`.
+const buildAccountsValue = (
+  existing: unknown,
+  accountList: string[],
+): Record<string, unknown> => ({
+  ...getStorageRecord(existing),
+  [ALL_ACCOUNTS_IDENTIFIER]: mergeStorageArray(
+    getStorageArray(
+      getStoredValue(existing, ALL_ACCOUNTS_IDENTIFIER),
+      ALL_ACCOUNTS_IDENTIFIER,
+    ),
+    accountList.map(toCanonicalQrlAddress),
+    isNormalizableQrlAddress,
+    toCanonicalQrlAddress,
+  ),
+});
+
 /**
  * A utility for storing and retrieving states of different components to and from the browser storage.
  */
@@ -435,38 +486,34 @@ const StorageUtil = {
    * Call the getKeystore function to retrieve the stored value, and clearKeystore for clearing the stored value.
    */
   async setKeystores(keystores: KeyStore[]) {
-    if (
-      keystores.some(
-        (keystore) =>
-          !isQrlAddress(keystore.address) &&
-          !isLegacyQrlAddress(keystore.address),
-      )
-    ) {
-      throw new Error("Cannot persist a keystore with an invalid QRL address");
-    }
-    if (!isArrayOf(keystores, isStoredKeystore))
-      throw new Error("Cannot persist an unreadable keystore");
-    const storageData = await readLocalStorage(KEYSTORES_IDENTIFIER);
-    const stored = storageData[KEYSTORES_IDENTIFIER];
-    let raw: unknown = stored;
-    if (typeof stored === "string" && stored !== "") {
-      try {
-        raw = JSON.parse(stored);
-      } catch {
-        throw new KeystoreStorageCorruptError();
-      }
-    }
     await walletLocalStorage.set({
-      [KEYSTORES_IDENTIFIER]: JSON.stringify(
-        mergeStorageArray(
-          getStorageArray(raw === "" ? undefined : raw, KEYSTORES_IDENTIFIER),
-          keystores,
-          isStoredKeystore,
-          (keystore) => keystore.address.toLowerCase(),
-          (raw, replacement) =>
-            replaceStoredEntry("keystore", raw, replacement),
-        ),
-      ),
+      [KEYSTORES_IDENTIFIER]: await buildKeystoresValue(keystores),
+    });
+  },
+
+  /**
+   * The first account of a new wallet: its keystore, its accounts-list
+   * entry and the active-account pointer go to storage in one write, so a
+   * browser closed during setup leaves either all of them or none.
+   */
+  async setKeystoresWithActiveAccount(
+    keystores: KeyStore[],
+    activeAccount: string,
+  ) {
+    const keystoresValue = await buildKeystoresValue(keystores);
+    const canonicalAddress = toCanonicalQrlAddress(activeAccount);
+    const accountList = [
+      ...new Set([...(await this.getAllAccounts()), canonicalAddress]),
+    ];
+    const existing = (await readLocalStorage(ACCOUNTS_IDENTIFIER))[
+      ACCOUNTS_IDENTIFIER
+    ];
+    await walletLocalStorage.set({
+      [KEYSTORES_IDENTIFIER]: keystoresValue,
+      [ACCOUNTS_IDENTIFIER]: {
+        ...buildAccountsValue(existing, accountList),
+        [ACTIVE_ACCOUNT_IDENTIFIER]: canonicalAddress,
+      },
     });
   },
 
@@ -569,23 +616,11 @@ const StorageUtil = {
    * Call the getAllAccounts function to retrieve the stored value.
    */
   async setAllAccounts(accountList: string[]) {
-    const canonicalAccounts = accountList.map(toCanonicalQrlAddress);
     const existing = (await readLocalStorage(ACCOUNTS_IDENTIFIER))[
       ACCOUNTS_IDENTIFIER
     ];
     await walletLocalStorage.set({
-      [ACCOUNTS_IDENTIFIER]: {
-        ...getStorageRecord(existing),
-        [ALL_ACCOUNTS_IDENTIFIER]: mergeStorageArray(
-          getStorageArray(
-            getStoredValue(existing, ALL_ACCOUNTS_IDENTIFIER),
-            ALL_ACCOUNTS_IDENTIFIER,
-          ),
-          canonicalAccounts,
-          isNormalizableQrlAddress,
-          toCanonicalQrlAddress,
-        ),
-      },
+      [ACCOUNTS_IDENTIFIER]: buildAccountsValue(existing, accountList),
     });
   },
 
