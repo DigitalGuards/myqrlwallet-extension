@@ -579,6 +579,38 @@ describe("RPC response boundaries", () => {
   );
 
   it.each([
+    ["low", 25_000_000_000n],
+    ["market", 37_500_000_000n],
+    ["aggressive", 50_000_000_000n],
+  ] as const)(
+    "lowers a tip suggestion far above the network for %s",
+    async (tier, tip) => {
+      // One sender's 100 Gplanck tips on a quiet chain, 22 Dec 2026.
+      rpc.requestManager.send.mockResolvedValue("0x174876e800");
+      expect(await createStore().getGasFeeData({ tier })).toEqual({
+        baseFeePerGas: 100n,
+        maxPriorityFeePerGas: tip,
+        maxFeePerGas: 100n + tip,
+      });
+    },
+  );
+
+  it("leaves fees typed in the advanced tier alone", async () => {
+    rpc.requestManager.send.mockResolvedValue("0x174876e800");
+    expect(
+      await createStore().getGasFeeData({
+        tier: "advanced",
+        maxPriorityFeePerGas: 400_000_000_000n,
+        maxFeePerGas: 900_000_000_000n,
+      }),
+    ).toEqual({
+      baseFeePerGas: 100n,
+      maxPriorityFeePerGas: 400_000_000_000n,
+      maxFeePerGas: 900_000_000_000n,
+    });
+  });
+
+  it.each([
     undefined,
     null,
     {},
