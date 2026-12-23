@@ -30,6 +30,7 @@ import {
   QRC_20_TOKEN_UNITS_OF_GAS,
 } from "@/constants/qrc20Token";
 import { SIGNING_NONCE_BLOCK_TAG } from "@/constants/transactionNonce";
+import { capSuggestedTip } from "@/functions/capSuggestedTip";
 import { getHexSeedFromMnemonic } from "@/functions/getHexSeedFromMnemonic";
 import { getOptimalTokenBalance } from "@/functions/getOptimalTokenBalance";
 import { toTokenBaseUnits } from "@/functions/tokenAmount";
@@ -912,7 +913,7 @@ class QrlStore {
       return { baseFeePerGas, maxPriorityFeePerGas, maxFeePerGas };
     }
 
-    const baseTip = await this.getBaseTip();
+    const baseTip = capSuggestedTip(await this.getBaseTip(), baseFeePerGas);
     let maxPriorityFeePerGas: bigint;
 
     switch (overrides?.tier) {
