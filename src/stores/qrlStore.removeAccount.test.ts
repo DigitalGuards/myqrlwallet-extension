@@ -40,6 +40,7 @@ vi.mock("@/utilities/storageUtil", () => ({
   default: mockStorage,
 }));
 
+import { removeWebLocks, stubWebLocks } from "@/utilities/__mocks__/webLocks";
 import QrlStore from "./qrlStore";
 
 const SOFTWARE = toChecksumAddress(`Q${"a".repeat(128)}`);
@@ -129,6 +130,29 @@ describe("QrlStore.removeAccount", () => {
     await store.removeAccount(SECOND);
 
     expect(order).toEqual(["accounts", "keystores"]);
+  });
+
+  it("reads and writes the keystores under one lock", async () => {
+    mockStorage.getKeystores.mockResolvedValue([
+      keystoreFor(SOFTWARE),
+      keystoreFor(SECOND),
+    ]);
+    mockStorage.getAllAccounts.mockResolvedValue([SOFTWARE, SECOND]);
+    mockStorage.getActiveAccount.mockResolvedValue(SOFTWARE);
+    const store = await createStore();
+    stubWebLocks(async (name, work) => {
+      expect(name).toBe("myqrlwallet-keystores");
+      expect(mockStorage.getKeystores).not.toHaveBeenCalled();
+      const result = await work();
+      expect(mockStorage.setKeystores).toHaveBeenCalledOnce();
+      return result;
+    });
+
+    await store.removeAccount(SECOND);
+    removeWebLocks();
+
+    expect(mockStorage.setKeystores).toHaveBeenCalledOnce();
+    expect.assertions(4);
   });
 
   it("refuses to remove the last keystore while other accounts remain", async () => {

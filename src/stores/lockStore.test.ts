@@ -120,6 +120,7 @@ const messagesSent = () =>
 
 import browser from "webextension-polyfill";
 import type { DecryptedKeyType } from "@/scripts/lockManager/lockManager";
+import { removeWebLocks, stubWebLocks } from "@/utilities/__mocks__/webLocks";
 import { LEGACY_QRL_ADDRESS_MIGRATION_ERROR } from "@/utilities/addressUtil";
 import StorageUtil, {
   KeystoreStorageCorruptError,
@@ -1128,6 +1129,125 @@ describe("LockStore – unlock worker fan-out", () => {
         },
       },
     ]);
+  });
+
+  describe("password change the worker does not take over", () => {
+    const replacements = [
+      makeWorkerKeystore(KEYSTORE_A.address, "a"),
+      makeWorkerKeystore(KEYSTORE_B.address, "b"),
+    ];
+    const reencrypt = (whenDone?: () => void) => [
+      () => ({
+        success: true,
+        newKeys: [KEY_A],
+        newKeystores: [replacements[0]],
+      }),
+      () => {
+        whenDone?.();
+        return {
+          success: true,
+          newKeys: [KEY_B],
+          newKeystores: [replacements[1]],
+        };
+      },
+    ];
+    const namesSent = () => messagesSent().map((message) => message.name);
+    // What another writer of the keystores would see: the messages that
+    // are sent while the lock is held, and when it is released.
+    const recordLock = (events: string[]) => {
+      stubWebLocks(async (name, work) => {
+        events.push(`${name} taken`);
+        mockSendMessage.mockClear();
+        const result = await work();
+        events.push(...namesSent(), "released");
+        return result;
+      });
+    };
+
+    afterEach(removeWebLocks);
+
+    it("locks the wallet, so no account is added under the old password", async () => {
+      const store = await createLockStore();
+      behaviors = reencrypt();
+      const events: string[] = [];
+      recordLock(events);
+      mockSendMessage.mockImplementation((message) => {
+        if (!isRuntimeMessage(message)) throw new Error("Unexpected message");
+        return message.name === "SET_DECRYPTED_KEYS"
+          ? Promise.reject(new Error("Refused"))
+          : Promise.resolve({ isLocked: true, hasPasswordSet: true });
+      });
+
+      await expect(store.changePassword("pw", "new-pw")).resolves.toBe(
+        "success",
+      );
+
+      expect(events).toEqual([
+        "myqrlwallet-keystores taken",
+        "SET_DECRYPTED_KEYS",
+        "SET_DECRYPTED_KEYS",
+        "SET_DECRYPTED_KEYS",
+        "LOCK_MANAGER_LOCK",
+        "LOCK_MANAGER_IS_LOCKED",
+        "released",
+      ]);
+      expect(store.isLocked).toBe(true);
+      expect(localStore.get(profileStorageKey("KEYSTORES"))).toBe(
+        JSON.stringify(replacements),
+      );
+    });
+
+    it("shows the lock screen when the worker cannot be reached at all", async () => {
+      const store = await createLockStore();
+      behaviors = reencrypt();
+      mockSendMessage.mockRejectedValue(new Error("SW not reachable"));
+
+      await expect(store.changePassword("pw", "new-pw")).resolves.toBe(
+        "success",
+      );
+
+      expect(store.isLocked).toBe(true);
+    });
+
+    it("stays unlocked when the worker takes the new password", async () => {
+      const store = await createLockStore();
+      behaviors = reencrypt();
+      const events: string[] = [];
+      recordLock(events);
+
+      await expect(store.changePassword("pw", "new-pw")).resolves.toBe(
+        "success",
+      );
+
+      expect(events).toEqual([
+        "myqrlwallet-keystores taken",
+        "SET_DECRYPTED_KEYS",
+        "released",
+      ]);
+      expect(store.isLocked).toBe(false);
+    });
+
+    it("changes nothing when an account was added in the meantime", async () => {
+      const store = await createLockStore();
+      const withNewAccount = JSON.stringify([
+        KEYSTORE_A,
+        KEYSTORE_B,
+        makeWorkerKeystore(`Q${"c".repeat(128)}`, "c"),
+      ]);
+      behaviors = reencrypt(() => {
+        localStore.set(profileStorageKey("KEYSTORES"), withNewAccount);
+      });
+      mockSendMessage.mockClear();
+
+      await expect(store.changePassword("pw", "new-pw")).resolves.toBe(
+        "failed",
+      );
+
+      expect(localStore.get(profileStorageKey("KEYSTORES"))).toBe(
+        withNewAccount,
+      );
+      expect(namesSent()).toEqual([]);
+    });
   });
 
   it.each([

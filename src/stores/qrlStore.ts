@@ -37,6 +37,7 @@ import { toTokenBaseUnits } from "@/functions/tokenAmount";
 import type { GasFeeOverrides } from "@/types/gasFee";
 import type { TransactionHistoryEntry } from "@/types/transactionHistory";
 import { toCanonicalQrlAddress } from "@/utilities/addressUtil";
+import { withKeystoresLock } from "@/utilities/storageLock";
 import StorageUtil from "@/utilities/storageUtil";
 import { isRecord } from "@/utilities/storageGuards";
 import {
@@ -703,18 +704,23 @@ class QrlStore {
 
   async removeAccount(accountAddress: string) {
     const target = accountAddress.toLowerCase();
-    const { remainingKeystores, remainingAccounts } =
-      await this.assertAccountRemovable(accountAddress);
+    // The remaining keystores are written back whole. Under the lock they
+    // cannot undo a password change, or drop an account, that is stored
+    // between the read and the write.
+    const remainingAccounts = await withKeystoresLock(async () => {
+      const remaining = await this.assertAccountRemovable(accountAddress);
 
-    // Order matters: everything before setKeystores is recoverable, the
-    // keystore delete is not. Dropping the accounts-list entry first means
-    // an interrupted removal (the popup is destroyed the moment it loses
-    // focus) leaves an orphaned keystore, not a listed account whose seed
-    // is gone.
-    await StorageUtil.setAllAccounts(remainingAccounts);
-    await StorageUtil.removeAccountFromAllDApps(accountAddress);
-    await StorageUtil.clearAllAccountData(accountAddress);
-    await StorageUtil.setKeystores(remainingKeystores);
+      // Order matters: everything before setKeystores is recoverable, the
+      // keystore delete is not. Dropping the accounts-list entry first means
+      // an interrupted removal (the popup is destroyed the moment it loses
+      // focus) leaves an orphaned keystore, not a listed account whose seed
+      // is gone.
+      await StorageUtil.setAllAccounts(remaining.remainingAccounts);
+      await StorageUtil.removeAccountFromAllDApps(accountAddress);
+      await StorageUtil.clearAllAccountData(accountAddress);
+      await StorageUtil.setKeystores(remaining.remainingKeystores);
+      return remaining.remainingAccounts;
+    });
 
     const storedActiveAccount = await StorageUtil.getActiveAccount();
     if (storedActiveAccount.toLowerCase() === target) {

@@ -107,7 +107,9 @@ vi.mock("@/functions/getMnemonicFromHexSeed", () => ({
 
 import browser from "webextension-polyfill";
 import { encryptKeystore } from "@/crypto/keystoreCrypto";
+import { removeWebLocks, stubWebLocks } from "@/utilities/__mocks__/webLocks";
 import { isRecord } from "@/utilities/storageGuards";
+import type { KeyStore } from "@theqrl/web3";
 import { shouldUpgradeKeystoreParams } from "./keystoreParams";
 import LockManager, { LOCK_MANAGER_MESSAGES } from "./lockManager";
 import type { DecryptedKeyType } from "./lockManager";
@@ -662,6 +664,106 @@ describe("LockManager", () => {
           (key) => key.address === `Q${"c".repeat(128)}`,
         ),
       ).toBe(true);
+    });
+
+    describe("the wallet changes during the derivation", () => {
+      const keystoreUnder = (password: string): KeyStore => ({
+        address: `Q${"c".repeat(128)}`,
+        id: `under ${password}`,
+        version: 1,
+        crypto: {
+          cipher: "aes-256-gcm",
+          ciphertext: "aabb",
+          cipherparams: { iv: "1122" },
+          kdf: "argon2id",
+          kdfparams: { salt: "3344", m: 262144, t: 8, p: 1, dklen: 32 },
+        },
+      });
+      const passwordsUsed = () =>
+        vi.mocked(encryptKeystore).mock.calls.map(([, password]) => password);
+      const storedKeystores = () =>
+        String(localStore.get(profileStorageKey("KEYSTORES")));
+
+      beforeEach(() => {
+        seedWallet();
+        unlock();
+        vi.mocked(encryptKeystore).mockClear();
+      });
+
+      afterEach(removeWebLocks);
+
+      it("encrypts again under a password that arrived meanwhile", async () => {
+        vi.mocked(encryptKeystore)
+          .mockImplementationOnce((_seed, password) => {
+            unlock(MOCK_KEYS, "new-pw");
+            return Promise.resolve(keystoreUnder(password));
+          })
+          .mockImplementationOnce((_seed, password) =>
+            Promise.resolve(keystoreUnder(password)),
+          );
+
+        await LockManager.encryptAccount({ seed: "0xseed" });
+
+        expect(passwordsUsed()).toEqual(["test-pw", "new-pw"]);
+        expect(storedKeystores()).toContain("under new-pw");
+        expect(storedKeystores()).not.toContain("under test-pw");
+
+        // The next account goes under the new password as well.
+        await LockManager.encryptAccount({ seed: "0xseed" });
+        expect(passwordsUsed()).toEqual(["test-pw", "new-pw", "new-pw"]);
+      });
+
+      it("waits for a password change that is being stored, then looks at the password", async () => {
+        // Another surface holds the lock: its keystores are stored, and its
+        // new password reaches this worker before it lets go.
+        stubWebLocks((_name, work) => {
+          unlock(MOCK_KEYS, "new-pw");
+          return work();
+        });
+        vi.mocked(encryptKeystore)
+          .mockImplementationOnce((_seed, password) =>
+            Promise.resolve(keystoreUnder(password)),
+          )
+          .mockImplementationOnce((_seed, password) =>
+            Promise.resolve(keystoreUnder(password)),
+          );
+
+        await LockManager.encryptAccount({ seed: "0xseed" });
+
+        expect(passwordsUsed()).toEqual(["test-pw", "new-pw"]);
+        expect(storedKeystores()).not.toContain("under test-pw");
+      });
+
+      it("stores nothing and stays locked after a lock", async () => {
+        const before = storedKeystores();
+        vi.mocked(encryptKeystore).mockImplementationOnce(
+          async (_seed, password) => {
+            await LockManager.lock();
+            return keystoreUnder(password);
+          },
+        );
+
+        await expect(
+          LockManager.encryptAccount({ seed: "0xseed" }),
+        ).rejects.toThrow(/without a password/);
+
+        expect(storedKeystores()).toBe(before);
+        expect(LockManager.hasWalletPassword()).toBe(false);
+        expect(() => LockManager.getDecryptedKeys()).toThrow(/locked/);
+      });
+
+      it("stays locked when the lock comes during the write", async () => {
+        const write = vi
+          .spyOn(StorageUtil, "setKeystores")
+          .mockImplementationOnce(() => LockManager.lock());
+
+        await LockManager.encryptAccount({ seed: "0xseed" });
+
+        expect(write).toHaveBeenCalledOnce();
+        expect(LockManager.hasWalletPassword()).toBe(false);
+        expect(() => LockManager.getDecryptedKeys()).toThrow(/locked/);
+        write.mockRestore();
+      });
     });
 
     it("prefers an explicit payload password over the held one", async () => {
