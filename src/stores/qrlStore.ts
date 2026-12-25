@@ -868,14 +868,21 @@ class QrlStore {
   }
 
   async validateActiveAccount(epoch = this.initializationEpoch) {
-    const storedActiveAccount = await StorageUtil.getActiveAccount();
+    // Judged by the stored list. The list in memory can still be empty here:
+    // selecting the first account of a new wallet starts its own load, which
+    // replaces the one of the initialization that runs at the same time.
+    const [storedActiveAccount, storedAccounts] = await Promise.all([
+      StorageUtil.getActiveAccount(),
+      StorageUtil.getAllAccounts(),
+    ]);
     if (epoch !== this.initializationEpoch) return;
 
-    const confirmedExistingActiveAccount =
-      this.qrlAccounts.accounts.find(
-        (account) => account.accountAddress === storedActiveAccount,
-      )?.accountAddress ?? "";
-    if (!confirmedExistingActiveAccount) {
+    const confirmedExistingActiveAccount = storedAccounts.includes(
+      storedActiveAccount,
+    )
+      ? storedActiveAccount
+      : "";
+    if (storedActiveAccount && !confirmedExistingActiveAccount) {
       await StorageUtil.clearActiveAccount();
     }
     runInAction(() => {

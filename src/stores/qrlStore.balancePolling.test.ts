@@ -43,7 +43,7 @@ const ACCOUNT = "Q79b662ce3d663643df4454a8ba3f532c0de6887f";
 
 const flush = async () => {
   // Drain the fire-and-forget initializeBlockchain chain.
-  for (let i = 0; i < 10; i++) await Promise.resolve();
+  for (let i = 0; i < 20; i++) await Promise.resolve();
 };
 
 describe("QrlStore balance polling", () => {
