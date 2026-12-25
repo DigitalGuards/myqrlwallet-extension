@@ -120,6 +120,7 @@ const messagesSent = () =>
 
 import browser from "webextension-polyfill";
 import type { DecryptedKeyType } from "@/scripts/lockManager/lockManager";
+import { removeWebLocks, stubWebLocks } from "@/utilities/__mocks__/webLocks";
 import { LEGACY_QRL_ADDRESS_MIGRATION_ERROR } from "@/utilities/addressUtil";
 import StorageUtil, {
   KeystoreStorageCorruptError,
@@ -1151,11 +1152,25 @@ describe("LockStore – unlock worker fan-out", () => {
       },
     ];
     const namesSent = () => messagesSent().map((message) => message.name);
+    // What another writer of the keystores would see: the messages that
+    // are sent while the lock is held, and when it is released.
+    const recordLock = (events: string[]) => {
+      stubWebLocks(async (name, work) => {
+        events.push(`${name} taken`);
+        mockSendMessage.mockClear();
+        const result = await work();
+        events.push(...namesSent(), "released");
+        return result;
+      });
+    };
+
+    afterEach(removeWebLocks);
 
     it("locks the wallet, so no account is added under the old password", async () => {
       const store = await createLockStore();
       behaviors = reencrypt();
-      mockSendMessage.mockClear();
+      const events: string[] = [];
+      recordLock(events);
       mockSendMessage.mockImplementation((message) => {
         if (!isRuntimeMessage(message)) throw new Error("Unexpected message");
         return message.name === "SET_DECRYPTED_KEYS"
@@ -1167,12 +1182,14 @@ describe("LockStore – unlock worker fan-out", () => {
         "success",
       );
 
-      expect(namesSent()).toEqual([
+      expect(events).toEqual([
+        "myqrlwallet-keystores taken",
         "SET_DECRYPTED_KEYS",
         "SET_DECRYPTED_KEYS",
         "SET_DECRYPTED_KEYS",
         "LOCK_MANAGER_LOCK",
         "LOCK_MANAGER_IS_LOCKED",
+        "released",
       ]);
       expect(store.isLocked).toBe(true);
       expect(localStore.get(profileStorageKey("KEYSTORES"))).toBe(
@@ -1195,13 +1212,18 @@ describe("LockStore – unlock worker fan-out", () => {
     it("stays unlocked when the worker takes the new password", async () => {
       const store = await createLockStore();
       behaviors = reencrypt();
-      mockSendMessage.mockClear();
+      const events: string[] = [];
+      recordLock(events);
 
       await expect(store.changePassword("pw", "new-pw")).resolves.toBe(
         "success",
       );
 
-      expect(namesSent()).toEqual(["SET_DECRYPTED_KEYS"]);
+      expect(events).toEqual([
+        "myqrlwallet-keystores taken",
+        "SET_DECRYPTED_KEYS",
+        "released",
+      ]);
       expect(store.isLocked).toBe(false);
     });
 

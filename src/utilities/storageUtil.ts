@@ -82,6 +82,7 @@ import {
   type StoredLedgerAccount,
   type StoredHistoryEntry,
 } from "@/utilities/storageGuards";
+import { withNftCollectionsLock } from "@/utilities/storageLock";
 import {
   readStoredNftStandard,
   toStoredNftStandard,
@@ -111,30 +112,6 @@ const readKnownNftTokens = (value: unknown): OwnedNftToken[] => {
       return [{ tokenId, balance: item.balance }];
     })
     .slice(0, MAX_KNOWN_NFT_TOKENS);
-};
-
-// Every write to the NFT collections store reads the whole blob, changes it
-// and writes it back. Those writes run on their own (gallery loads, Home
-// rows), so they are serialised: through a promise chain inside one page and
-// through a Web Lock across extension pages where the browser has them. Each
-// writer re-reads inside the lock, so no write starts from a stale copy.
-let nftWrites: Promise<void> = Promise.resolve();
-const withNftCollectionsLock = async <T>(
-  work: () => Promise<T>,
-): Promise<T> => {
-  const previous = nftWrites;
-  let release: () => void = () => undefined;
-  nftWrites = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await previous;
-  try {
-    return await ("locks" in navigator
-      ? navigator.locks.request("myqrlwallet-nft-collections", work)
-      : work());
-  } finally {
-    release();
-  }
 };
 
 const readLocalStorage = async (

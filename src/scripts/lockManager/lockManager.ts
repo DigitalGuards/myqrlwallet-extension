@@ -9,6 +9,7 @@ import { encryptKeystore } from "@/crypto/keystoreCrypto";
 import { getMnemonicFromHexSeed } from "@/functions/getMnemonicFromHexSeed";
 import { isQrlAddress } from "@/utilities/addressUtil";
 import { isRecord } from "@/utilities/storageGuards";
+import { withKeystoresLock } from "@/utilities/storageLock";
 import { isNamedMessage } from "../utils/messageGuards";
 import { EXTENSION_MESSAGES } from "../constants/streamConstants";
 import { setWalletLockedForDAppNotifications } from "../utils/dAppAccountNotifications";
@@ -456,6 +457,11 @@ class LockManager {
    * In-wallet create/import omit it, and the password the unlock session
    * already put in this class's memory is used in place, so the plaintext
    * stays here.
+   *
+   * The derivation takes seconds, and the wallet can be locked or get
+   * another password in that time. The keystore is stored only when it was
+   * encrypted under the password the wallet has at that moment; otherwise
+   * it is encrypted again with the current one.
    */
   async encryptAccount(accountData: unknown): Promise<void> {
     if (!isEncryptAccount(accountData)) {
@@ -465,18 +471,43 @@ class LockManager {
     const explicitPassword = rawPassword
       ? rawPassword.normalize("NFC")
       : undefined;
-    const password = explicitPassword ?? this.walletPassword;
-    // Never persist a keystore under an empty password: the Argon2id KDF
-    // accepts "" and the ciphertext is then trivially recomputable from the
-    // cleartext salt stored beside it. An absent payload password with no
-    // session password behind it lands here too, which is the locked-worker
-    // case the calling surface re-arms from.
-    if (!password) {
-      throw new Error("Refusing to encrypt an account without a password");
+    let isStored = false;
+    while (!isStored) {
+      const password = explicitPassword ?? this.walletPassword;
+      // Never persist a keystore under an empty password: the Argon2id KDF
+      // accepts "" and the ciphertext is then trivially recomputable from the
+      // cleartext salt stored beside it. An absent payload password with no
+      // session password behind it lands here too, which is the locked-worker
+      // case the calling surface re-arms from.
+      if (!password) {
+        throw new Error("Refusing to encrypt an account without a password");
+      }
+      const encryptedKeyStore = await encryptKeystore(seed, password);
+      isStored = await withKeystoresLock(() =>
+        this.storeNewAccount(
+          encryptedKeyStore,
+          seed,
+          password,
+          explicitPassword !== undefined,
+        ),
+      );
     }
-    const encryptedKeyStore = await encryptKeystore(seed, password);
-    // Read after the derivation, which takes seconds: this list is written
-    // back whole, so a copy taken before it would drop the key of another
+  }
+
+  /**
+   * Store one encrypted account and add its key to memory. Runs inside the
+   * keystores lock. Returns false, with nothing stored, when the wallet no
+   * longer has the password this account was encrypted under.
+   */
+  private async storeNewAccount(
+    encryptedKeyStore: KeyStore,
+    seed: string,
+    password: string,
+    isFirstRun: boolean,
+  ): Promise<boolean> {
+    if (!isFirstRun && this.walletPassword !== password) return false;
+    // This list is written back whole, so it is read here, after the
+    // derivation: a copy taken before it would drop the key of another
     // account added in the meantime.
     const keystores = await StorageUtil.getKeystores();
     const updatedKeyStores = Array.from(
@@ -487,7 +518,7 @@ class LockManager {
         ]),
       ).values(),
     );
-    if (explicitPassword) {
+    if (isFirstRun) {
       // First-run onboarding: the account and the key that unlocks it land
       // in one storage write. Written apart, a browser closed in between
       // left a wallet that listed the account and refused the password.
@@ -504,7 +535,13 @@ class LockManager {
       address: encryptedKeyStore.address,
       mnemonicPhrases: getMnemonicFromHexSeed(seed),
     };
-    this.walletPassword = password;
+    if (isFirstRun) {
+      this.walletPassword = password;
+    } else if (this.walletPassword !== password) {
+      // Locked while the write ran. The account is stored, and a locked
+      // worker takes no key.
+      return true;
+    }
     const existingKeys = this.decryptedKeys ?? [];
     this.setDecryptedKeys(
       Array.from(
@@ -516,6 +553,7 @@ class LockManager {
         ).values(),
       ),
     );
+    return true;
   }
 
   /**

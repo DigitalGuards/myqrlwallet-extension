@@ -24,6 +24,7 @@ import {
   isChangePasswordWorkerResponse,
   isUnlockWorkerResponse,
 } from "@/scripts/workers/keystoreWorkerGuards";
+import { withKeystoresLock } from "@/utilities/storageLock";
 import StorageUtil, {
   LockState,
   PRICE_CACHE_IDENTIFIER,
@@ -504,37 +505,42 @@ class LockStore {
       newKeys: succeeded.flatMap((r) => r.newKeys),
     };
 
-    // The derivation takes seconds and the list is written back whole, so an
-    // account that another open surface added or removed in the meantime
-    // would be lost or come back. Change nothing in that case.
-    const currentKeyStores = await StorageUtil.getKeystores();
-    if (JSON.stringify(currentKeyStores) !== JSON.stringify(keyStores)) {
-      return "failed";
-    }
+    // The keystores and the worker's password change together: the worker
+    // stores no new account until this lock is released.
+    return withKeystoresLock(async (): Promise<PasswordCheckResult> => {
+      // The derivation takes seconds and the list is written back whole, so
+      // an account that another open surface added or removed in the
+      // meantime would be lost or come back. Change nothing in that case.
+      const currentKeyStores = await StorageUtil.getKeystores();
+      if (JSON.stringify(currentKeyStores) !== JSON.stringify(keyStores)) {
+        return "failed";
+      }
 
-    // Persist re-encrypted keystores.
-    await StorageUtil.setKeystores(result.newKeystores);
+      // Persist re-encrypted keystores.
+      await StorageUtil.setKeystores(result.newKeystores);
 
-    // Update in-memory keys + walletPassword in the service worker.
-    const normalisedNewPassword = newPassword.normalize("NFC");
-    try {
-      await this.sendWithRetry({
-        name: LOCK_MANAGER_MESSAGES.SET_DECRYPTED_KEYS,
-        data: {
-          keys: result.newKeys,
-          walletPassword: normalisedNewPassword,
-        },
-      });
-    } catch {
-      // The keystores are stored under the new password, and the worker may
-      // still hold the old one. It would encrypt the next added account with
-      // that, and no password would open such a wallet. Locking drops the
-      // worker's copy; the next unlock hands it the new password. lock()
-      // shows the lock screen even when the worker cannot be reached.
-      await this.lock().catch(() => undefined);
-    }
+      // Update in-memory keys + walletPassword in the service worker.
+      const normalisedNewPassword = newPassword.normalize("NFC");
+      try {
+        await this.sendWithRetry({
+          name: LOCK_MANAGER_MESSAGES.SET_DECRYPTED_KEYS,
+          data: {
+            keys: result.newKeys,
+            walletPassword: normalisedNewPassword,
+          },
+        });
+      } catch {
+        // The keystores are stored under the new password, and the worker
+        // may still hold the old one. It would encrypt the next added
+        // account with that, and no password would open such a wallet.
+        // Locking drops the worker's copy; the next unlock hands it the new
+        // password. lock() shows the lock screen even when the worker
+        // cannot be reached.
+        await this.lock().catch(() => undefined);
+      }
 
-    return "success";
+      return "success";
+    });
   }
 
   /**
