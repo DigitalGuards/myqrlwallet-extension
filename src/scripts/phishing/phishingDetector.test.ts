@@ -56,10 +56,26 @@ const clearLocalStore = () => {
   localStore = {};
 };
 
+const LIST_SOURCE =
+  "https://raw.githubusercontent.com/MetaMask/eth-phishing-detect/main/src/config.json";
+
+/** A short list in the place of the bundled snapshot. */
+const mockSnapshot = () => {
+  vi.doMock("./defaultPhishingConfig.json", () => ({
+    default: {
+      whitelist: ["allowed.example", "allowed-until-blocked.example"],
+      blacklist: ["bundled.example"],
+      fuzzylist: [],
+      tolerance: 1,
+    },
+  }));
+};
+
 describe("phishingDetector (H1)", () => {
   beforeEach(() => {
     vi.resetModules();
     clearLocalStore();
+    mockSnapshot();
     vi.stubGlobal(
       "fetch",
       vi.fn().mockRejectedValue(new Error("network unavailable")),
@@ -174,7 +190,7 @@ describe("phishingDetector (H1)", () => {
       const { initializePhishingDetector, checkDomain } =
         await import("./phishingDetector");
       await expect(initializePhishingDetector()).resolves.toBeUndefined();
-      expect(checkDomain("https://ogntoken-migration.icu")).toMatchObject({
+      expect(checkDomain("https://bundled.example")).toMatchObject({
         isDomainPhishing: true,
         detectorStatus: "ready",
       });
@@ -194,7 +210,7 @@ describe("phishingDetector (H1)", () => {
   ])(
     "rejects malformed remote and cached configs ($config)",
     async ({ config }) => {
-      const cached = { config, timestamp: Date.now() };
+      const cached = { config, timestamp: Date.now(), source: LIST_SOURCE };
       localStore.PHISHING_BLOCKLIST_CACHE = cached;
       localStore.unrelated = { values: ["keep", "this", "order"] };
       const snapshot = { ...localStore };
@@ -210,7 +226,7 @@ describe("phishingDetector (H1)", () => {
       await expect(initializePhishingDetector()).resolves.toBeUndefined();
       expect(fetchConfig).toHaveBeenCalledOnce();
       expect(
-        checkDomain("https://ogntoken-migration.icu").isDomainPhishing,
+        checkDomain("https://bundled.example").isDomainPhishing,
       ).toBe(true);
       expect(setLocal).not.toHaveBeenCalled();
       expect(localStore).toEqual(snapshot);
@@ -220,14 +236,18 @@ describe("phishingDetector (H1)", () => {
   it.each([Number.NaN, Infinity, -Infinity, "invalid", undefined])(
     "rejects the invalid cache timestamp %s without changing storage",
     async (timestamp) => {
-      const cached = { config: { blacklist: ["cached.example"] }, timestamp };
+      const cached = {
+        config: { blacklist: ["cached.example"] },
+        timestamp,
+        source: LIST_SOURCE,
+      };
       localStore.PHISHING_BLOCKLIST_CACHE = cached;
       const { initializePhishingDetector, checkDomain } =
         await import("./phishingDetector");
       await initializePhishingDetector();
       expect(vi.mocked(fetch)).toHaveBeenCalledOnce();
       expect(
-        checkDomain("https://ogntoken-migration.icu").isDomainPhishing,
+        checkDomain("https://bundled.example").isDomainPhishing,
       ).toBe(true);
       expect(localStore.PHISHING_BLOCKLIST_CACHE).toBe(cached);
     },
@@ -237,6 +257,7 @@ describe("phishingDetector (H1)", () => {
     const cached = {
       config: { blacklist: ["cached.example"] },
       timestamp: Date.now(),
+      source: LIST_SOURCE,
     };
     localStore.PHISHING_BLOCKLIST_CACHE = cached;
     const { initializePhishingDetector, checkDomain } =
@@ -252,6 +273,7 @@ describe("phishingDetector (H1)", () => {
     const cached = {
       config: { blacklist: ["cached.example"] },
       timestamp: Date.now() - 25 * 60 * 60 * 1000,
+      source: LIST_SOURCE,
     };
     localStore.PHISHING_BLOCKLIST_CACHE = cached;
     const { initializePhishingDetector, checkDomain } =
@@ -276,12 +298,120 @@ describe("phishingDetector (H1)", () => {
     localStore.unrelated = ["preserve", "order"];
     await vi.advanceTimersByTimeAsync(30_000);
     expect(localStore).toEqual({
-      PHISHING_BLOCKLIST_CACHE: { config, timestamp: Date.now() },
+      PHISHING_BLOCKLIST_CACHE: {
+        config,
+        timestamp: Date.now(),
+        source: LIST_SOURCE,
+      },
       unrelated: ["preserve", "order"],
     });
     expect(checkDomain("https://first.example").isDomainPhishing).toBe(true);
     expect(checkDomain("https://second.example").isDomainPhishing).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("downloads the list from the branch that is maintained", async () => {
+    const { initializePhishingDetector } = await import("./phishingDetector");
+    await initializePhishingDetector();
+    expect(vi.mocked(fetch)).toHaveBeenCalledExactlyOnceWith(LIST_SOURCE);
+  });
+
+  // Versions up to 1.4.9 cached the list of the `master` branch and named no
+  // source. A fresh entry of theirs must not outlive the update by a day.
+  it.each([undefined, LIST_SOURCE.replace("/main/", "/master/")])(
+    "does not use a fresh cached list whose source is %s",
+    async (source) => {
+      localStore.PHISHING_BLOCKLIST_CACHE = {
+        config: { blacklist: ["cached.example"] },
+        timestamp: Date.now(),
+        source,
+      };
+      vi.mocked(fetch).mockResolvedValueOnce(
+        new Response(JSON.stringify({ blacklist: ["fresh.example"] })),
+      );
+      const { initializePhishingDetector, checkDomain } =
+        await import("./phishingDetector");
+      await initializePhishingDetector();
+      expect(checkDomain("https://cached.example").isDomainPhishing).toBe(
+        false,
+      );
+      expect(checkDomain("https://fresh.example").isDomainPhishing).toBe(true);
+      expect(localStore.PHISHING_BLOCKLIST_CACHE).toEqual({
+        config: { blacklist: ["fresh.example"] },
+        timestamp: Date.now(),
+        source: LIST_SOURCE,
+      });
+    },
+  );
+
+  it.each([
+    { config: {}, isFreshNamed: false },
+    { config: { blacklist: [] }, isFreshNamed: false },
+    { config: { blacklist: ["fresh.example"] }, isFreshNamed: true },
+  ])(
+    "keeps the bundled names whatever the download holds ($config)",
+    async ({ config, isFreshNamed }) => {
+      vi.mocked(fetch).mockResolvedValueOnce(
+        new Response(JSON.stringify(config)),
+      );
+      const { initializePhishingDetector, checkDomain } =
+        await import("./phishingDetector");
+      await initializePhishingDetector();
+      expect(checkDomain("https://bundled.example").isDomainPhishing).toBe(
+        true,
+      );
+      expect(checkDomain("https://fresh.example").isDomainPhishing).toBe(
+        isFreshNamed,
+      );
+    },
+  );
+
+  // The detector lets an allowlisted name pass before it reads any blocklist,
+  // our own lookalike list included.
+  it.each(["download", "cache"])(
+    "uses nothing but the blocklist of a list from the %s",
+    async (origin) => {
+      const config = {
+        whitelist: ["qr1wallet.com", "phish.example"],
+        blacklist: ["phish.example", "allowed-until-blocked.example"],
+        fuzzylist: ["ordinary.example"],
+        tolerance: 3,
+      };
+      if (origin === "cache") {
+        localStore.PHISHING_BLOCKLIST_CACHE = {
+          config,
+          timestamp: Date.now(),
+          source: LIST_SOURCE,
+        };
+      } else {
+        vi.mocked(fetch).mockResolvedValueOnce(
+          new Response(JSON.stringify(config)),
+        );
+      }
+      const { initializePhishingDetector, checkDomain } =
+        await import("./phishingDetector");
+      await initializePhishingDetector();
+      const isFlagged = (host: string) =>
+        checkDomain(`https://${host}`).isDomainPhishing;
+
+      expect(isFlagged("qr1wallet.com")).toBe(true);
+      expect(isFlagged("phish.example")).toBe(true);
+      expect(isFlagged("ordinari.example")).toBe(false);
+      // On the bundled allowlist, and blocked by the newer list.
+      expect(isFlagged("allowed-until-blocked.example")).toBe(true);
+    },
+  );
+
+  it("lets the bundled allowlist speak for the subdomains of its names", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response(JSON.stringify({ blacklist: ["sub.allowed.example"] })),
+    );
+    const { initializePhishingDetector, checkDomain } =
+      await import("./phishingDetector");
+    await initializePhishingDetector();
+    expect(checkDomain("https://sub.allowed.example").matchType).toBe(
+      "allowlist",
+    );
   });
 
   it("reports unavailable when the bundled config is malformed", async () => {
@@ -386,6 +516,57 @@ describe("phishingDetector QRL ecosystem coverage (L7b)", () => {
     expect(module.getPhishingDetectorStatus()).toBe("ready");
     return module;
   };
+
+  it("flags the names of the committed snapshot", async () => {
+    const { default: snapshot } = await import("./defaultPhishingConfig.json");
+    const { checkDomain } = await loadReadyDetector();
+    const hosts = snapshot.blacklist.filter((name) => !name.includes("/"));
+    const pages = snapshot.blacklist.filter((name) => name.includes("/"));
+    expect(hosts.length).toBeGreaterThan(100_000);
+    expect(pages.length).toBeGreaterThan(5_000);
+
+    for (const name of [
+      hosts[0],
+      hosts[50_000],
+      hosts[hosts.length - 1],
+      ...pages.filter((_page, index) => index % 1000 === 0),
+    ]) {
+      expect(checkDomain(`https://${name}`)).toMatchObject({
+        isDomainPhishing: true,
+        matchType: "blocklist",
+      });
+    }
+  });
+
+  it.each([
+    ["https://pages.example/view/drop/home", true],
+    ["https://pages.example/view/drop/home/", true],
+    ["https://pages.example/View/Drop/Home?a=1#top", true],
+    ["https://pages.example/view/drop/home/below", true],
+    ["https://pages.example/view/%E9%A6%96", true],
+    ["https://pages.example/view/首", true],
+    ["https://pages.example/view/drop/homepage", false],
+    ["https://pages.example/view/drop", false],
+    ["https://pages.example/", false],
+    ["https://other.example/view/drop/home", false],
+    [`https://pages.example/${"/".repeat(1_000_000)}`, false],
+  ])(
+    "blocks a page of a shared host and what lies below it (%#)",
+    async (url, isBlocked) => {
+      vi.mocked(fetch).mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            blacklist: [
+              "pages.example/view/drop/home",
+              "pages.example/view/%e9%a6%96",
+            ],
+          }),
+        ),
+      );
+      const { checkDomain } = await loadReadyDetector();
+      expect(checkDomain(url).isDomainPhishing).toBe(isBlocked);
+    },
+  );
 
   it.each([
     // Capital i standing in for a lowercase L, lowercased by URL parsing.

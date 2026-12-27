@@ -1,10 +1,10 @@
 import PhishingDetector from "eth-phishing-detect/src/detector";
 import browser from "webextension-polyfill";
 import { isRecord } from "@/utilities/storageGuards";
-// Snapshot of MetaMask's eth-phishing-detect config taken at build time.
-// Acts as a cold-start fallback when the network fetch and the persistent
-// cache are both unavailable, so the wallet always has a baseline blocklist
-// to consult before the dApp approval popup renders.
+// Snapshot of MetaMask's eth-phishing-detect config, committed as served by
+// PHISHING_CONFIG_URL below (last taken 2026-12-27; take a new one before a
+// release). It is always in force, so the wallet has a baseline blocklist to
+// consult before the dApp approval popup renders, with or without a network.
 import bundledPhishingConfig from "./defaultPhishingConfig.json";
 import { findHomographMatch } from "./homographCheck";
 // Locally maintained QRL-ecosystem config, applied alongside whichever
@@ -15,8 +15,10 @@ import {
   QRL_PHISHING_CONFIG,
 } from "./qrlPhishingConfig";
 
+// The list is maintained on `main`. The repository's `master` branch, which
+// this used to read, got its last change on 2024-12-13.
 const PHISHING_CONFIG_URL =
-  "https://raw.githubusercontent.com/MetaMask/eth-phishing-detect/master/src/config.json";
+  "https://raw.githubusercontent.com/MetaMask/eth-phishing-detect/main/src/config.json";
 const PHISHING_CACHE_KEY = "PHISHING_BLOCKLIST_CACHE";
 const PHISHING_CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours
 export const PHISHING_ALARM_NAME = "QRL_PHISHING_REFRESH";
@@ -40,9 +42,23 @@ type PhishingConfig = {
 type CachedConfig = {
   config: PhishingConfig;
   timestamp: number;
+  // Where the list came from. Entries written before this field existed hold
+  // the `master` list and are not used.
+  source: string;
 };
 
-let detectorInstance: InstanceType<typeof PhishingDetector> | null = null;
+const bundledConfig: PhishingConfig = isValidPhishingConfig(
+  bundledPhishingConfig,
+)
+  ? bundledPhishingConfig
+  : {};
+
+type Detector = {
+  hosts: InstanceType<typeof PhishingDetector>;
+  blocklist: ReadonlySet<string>;
+};
+
+let detectorInstance: Detector | null = null;
 let detectorStatus: PhishingDetectorStatus = "initializing";
 let retryTimeoutHandle: ReturnType<typeof setTimeout> | undefined;
 
@@ -88,13 +104,18 @@ async function getCachedConfig(): Promise<CachedConfig | null> {
     const cached = data[PHISHING_CACHE_KEY];
     if (
       !isRecord(cached) ||
+      cached.source !== PHISHING_CONFIG_URL ||
       typeof cached.timestamp !== "number" ||
       !Number.isFinite(cached.timestamp) ||
       !isValidPhishingConfig(cached.config)
     ) {
       return null;
     }
-    return { config: cached.config, timestamp: cached.timestamp };
+    return {
+      config: cached.config,
+      timestamp: cached.timestamp,
+      source: cached.source,
+    };
   } catch (error) {
     console.warn(
       "QrlWeb3Wallet: Failed to read the cached phishing blocklist",
@@ -106,7 +127,11 @@ async function getCachedConfig(): Promise<CachedConfig | null> {
 
 async function setCachedConfig(config: PhishingConfig): Promise<void> {
   try {
-    const cached: CachedConfig = { config, timestamp: Date.now() };
+    const cached: CachedConfig = {
+      config,
+      timestamp: Date.now(),
+      source: PHISHING_CONFIG_URL,
+    };
     await browser.storage.local.set({ [PHISHING_CACHE_KEY]: cached });
   } catch (error) {
     // Non-fatal: the freshly fetched config is still used in-memory for
@@ -118,25 +143,60 @@ async function setCachedConfig(config: PhishingConfig): Promise<void> {
   }
 }
 
-// Builds the detector from two configs: whichever MetaMask blocklist the
-// caller managed to obtain (remote, cache, or the bundled snapshot) and our
-// locally maintained QRL one. MetaMask's fuzzylist covers ethereum-ecosystem
-// brands only, so without the second config a QRL-targeted lookalike domain
-// is never flagged. PhishingDetector consults every config's allowlist before
-// any blocklist or fuzzylist, so the order of the two entries changes nothing
-// for allowlisted domains.
-function createDetector(config: PhishingConfig) {
-  return new PhishingDetector([
+// Builds the detector from two configs: MetaMask's list and our locally
+// maintained QRL one. MetaMask's fuzzylist covers ethereum-ecosystem brands
+// only, so without the second config a QRL-targeted lookalike domain is never
+// flagged. PhishingDetector consults every config's allowlist before any
+// blocklist or fuzzylist, so the order of the two entries changes nothing for
+// allowlisted domains.
+//
+// `config` is the MetaMask list the caller managed to obtain (remote, cache,
+// or the bundled snapshot). Only its blocklist is used, on top of the bundled
+// one, so a list that arrives empty or cut short takes no warning away. Its
+// allowlist is left out because one entry there would silence the blocklist
+// and our own lookalike check for that domain. The fuzzylist belongs to the
+// allowlist (every name in it is allowlisted) and comes from the same file.
+function createDetector(config: PhishingConfig): Detector {
+  const blocklist = new Set([
+    ...(bundledConfig.blacklist ?? []),
+    ...(config.blacklist ?? []),
+  ]);
+  const hosts = new PhishingDetector([
     {
-      allowlist: config.whitelist ?? [],
-      blocklist: config.blacklist ?? [],
-      fuzzylist: config.fuzzylist ?? [],
-      tolerance: config.tolerance ?? 3,
+      // A name blocked since the snapshot was taken is no longer allowed.
+      allowlist: (bundledConfig.whitelist ?? []).filter(
+        (name) => !blocklist.has(name),
+      ),
+      blocklist: [...blocklist],
+      fuzzylist: bundledConfig.fuzzylist ?? [],
+      tolerance: bundledConfig.tolerance ?? 3,
       name: "MetaMask",
       version: 1,
     },
     QRL_PHISHING_CONFIG,
   ]);
+  return { hosts, blocklist };
+}
+
+// Some entries name one page of a shared host ("sites.google.com/view/x").
+// PhishingDetector compares host names only and never matches them. An entry
+// covers its page and the pages below it. The longest ones have six parts;
+// the limit keeps a URL made of slashes from costing time.
+const MAX_ENTRY_PARTS = 12;
+
+function isBlockedPage(
+  { hostname, pathname }: URL,
+  blocklist: ReadonlySet<string>,
+): boolean {
+  const [host, ...path] = `${hostname}${pathname}`
+    .toLowerCase()
+    .split("/", MAX_ENTRY_PARTS);
+  let page = host;
+  for (const part of path) {
+    page = `${page}/${part}`;
+    if (blocklist.has(page)) return true;
+  }
+  return false;
 }
 
 // Never lets a bad blocklist (remote, cached, or even the bundled snapshot)
@@ -144,9 +204,7 @@ function createDetector(config: PhishingConfig) {
 // that, which left the module-level serviceWorkerReady promise in
 // serviceWorker.ts unresolved and every dApp connection waiting on it
 // hanging forever.
-function createDetectorSafely(
-  config: unknown,
-): InstanceType<typeof PhishingDetector> | null {
+function createDetectorSafely(config: unknown): Detector | null {
   try {
     if (!isValidPhishingConfig(config)) return null;
     return createDetector(config);
@@ -254,7 +312,8 @@ export function checkDomain(url: string): PhishingCheckResult {
   }
 
   try {
-    const hostname = new URL(url).hostname;
+    const address = new URL(url);
+    const { hostname } = address;
 
     if (
       hostname === "localhost" ||
@@ -264,7 +323,7 @@ export function checkDomain(url: string): PhishingCheckResult {
       return { isDomainPhishing: false, detectorStatus };
     }
 
-    const result = detectorInstance.check(hostname);
+    const result = detectorInstance.hosts.check(hostname);
 
     // An allowlist pass is authoritative, in either config.
     if (result.type === "allowlist") {
@@ -288,6 +347,10 @@ export function checkDomain(url: string): PhishingCheckResult {
         matchedDomain: result.match,
         detectorStatus,
       };
+    }
+
+    if (isBlockedPage(address, detectorInstance.blocklist)) {
+      return { isDomainPhishing: true, matchType: "blocklist", detectorStatus };
     }
 
     // Nothing the levenshtein path can decide. The hostname the URL parser
